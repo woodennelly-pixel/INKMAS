@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; font-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="theme-color" content="#132823"><link rel="icon" href="data:,"><title>INKMAS · 互动圣诞水晶球</title>
+  <meta name="description" content="轻点小白熊的手打开礼盒，双击星星放烟花，在起雾的玻璃上写下祝福。支持导入 VRM 角色和拍照。">
+  <meta property="og:title" content="INKMAS · 互动圣诞水晶球">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://woodennelly-pixel.github.io/INKMAS/">
+  <meta property="og:image" content="https://woodennelly-pixel.github.io/INKMAS/preview.jpg">
+  <meta property="og:description" content="转一转水晶球，和小白熊一起看雪。">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="module" crossorigin src="./assets/globe-B9sYQJqe.js?v=eggs2"></script>
+  <link rel="stylesheet" crossorigin href="./assets/globe-DCcKenjQ.css">
+<style>
+.lamp-row{display:flex;gap:8px;margin:0 0 8px}
+.lamp-row button{flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;gap:9px;background:#172e26;font-size:14px}
+.lamp-row button:before{content:"";width:9px;height:9px;border-radius:50%;background:#788b80}
+.lamp-row button[aria-pressed=true]{border-color:#a8925d;color:#ffe7ad;background:#343c2c}
+.lamp-row button[aria-pressed=true]:before{background:#fff1ab;box-shadow:0 0 6px #ffe492,0 0 13px #ffb440}
+
+@font-face{font-family:WinterScript;src:url('./PinyonScript.ttf') format('truetype')}
+#face-panel{padding:15px;width:min(420px,96vw);max-height:95dvh;overscroll-behavior:contain}
+#face-preview{display:block;width:100%;height:auto;max-height:26dvh;object-fit:contain;background:#142921;border-radius:12px}
+#face-panel label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;margin:2px 0;min-height:42px}
+#face-panel .dialog-head{margin:0 0 8px}
+#face-panel select{width:60%}
+#face-sliders input{min-width:0;width:auto;flex:1;height:36px;accent-color:#efcf8c;touch-action:pan-y}
+#face-panel output{width:32px;text-align:right;color:#efcf8c}
+#face-panel .adjust{justify-content:space-between;margin-top:8px}
+#face-status{display:block;margin-top:8px;color:#d9d6be}
+#photo-mood,#mood{min-width:0;max-width:46%}
+@media(max-height:540px) and (orientation:landscape){#face-panel{width:min(740px,96vw)}.face-body{display:grid;grid-template-columns:1fr 1fr;gap:18px}#face-panel label{min-height:34px}}
+@media(max-height:750px) and (orientation:portrait){#face-preview{position:sticky;top:0;max-height:22dvh}#face-panel{padding:10px}#face-panel label{min-height:34px}#face-sliders input{height:32px}}
+ .mast .brand{letter-spacing:.13em;font-size:23px;color:#f7e7c4}
+.mast .seal{color:#efcf8c;letter-spacing:0}
+.playbar button{flex:1}
+.lamp-row{gap:6px}
+@media(max-width:700px){
+ .mast,main{padding-inline:16px}
+ .mast{height:54px}
+ .mast .brand{font-size:20px;gap:8px}
+ .intro{display:grid;grid-template-columns:1fr auto;align-items:center;padding:9px 0 0;gap:3px 6px}
+ .intro .subtitle{display:none}
+ .intro h1,html[lang=en] .intro h1{margin:0;font-size:clamp(23px,7vw,32px);letter-spacing:.04em}
+ html[lang=en] .intro h1{font-size:clamp(18px,5.4vw,26px);letter-spacing:-.04em}
+ .intro #pick{grid-column:2;grid-row:1;padding:5px 11px;min-height:44px}
+ .intro .gesture{grid-column:1/-1;margin:2px 0;line-height:1.55;text-wrap:balance}
+ .intro #status{margin:0}
+ .intro #status[data-ready]{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .exhibit{min-height:0}
+ .display .halo{inset:-3% -2%}
+ .display{height:clamp(245px,calc(100dvh - 370px),570px);margin-inline:-6px}
+ .lighting{padding:10px 0 6px}
+ .lighting h2{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .lamp-row{margin:0 0 10px}
+ .lamp-row button,.playbar button,.modes button{min-height:44px;padding:5px 3px;font-size:13px}
+ .playbar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:10px 0 0;border-top:1px solid var(--line)}
+ .playbar button{grid-column:span 2}
+ .playbar #camera-open,.playbar #sound{grid-column:span 3}
+ .playbar #camera-open{background:#ead6aa;color:#21372c;border-color:#ead6aa;font-weight:650}
+ html[lang=en] .playbar button{font-size:12px}
+}
+@media(max-width:700px) and (max-height:635px){
+ .mast{height:48px}
+ .intro{padding-top:3px}
+ .lighting{padding-top:5px}
+ .playbar{padding-top:5px}
+ .lamp-row{margin-bottom:5px}
+ main{padding-bottom:max(6px,env(safe-area-inset-bottom))}
+}
+#backdrop-open{display:inline-flex;align-items:center;gap:9px;margin:18px 0}
+#backdrop-open i{width:20px;height:20px;border-radius:50%;border:1px solid #ffefc688;background:var(--swatch,linear-gradient(140deg,#66987c,#112522)) center/cover}
+#backdrop-panel{width:min(400px,94vw)}
+#backdrop-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:16px 0}
+#backdrop-grid button{padding:5px 5px 9px}
+#backdrop-grid button[aria-pressed=true]{border-color:#ffd890;color:#ffe8b0}
+#backdrop-grid i{display:block;height:clamp(50px,11vh,96px);border-radius:8px;margin-bottom:6px}
+#backdrop-info{color:var(--soft);font-size:13px}
+body.has-scene{background:var(--wall) center/cover no-repeat}
+.has-scene .halo{opacity:0}
+@media(max-width:700px){
+ #backdrop-open{margin:0;justify-self:start;font-size:13px}
+ .display{height:clamp(237px,calc(100svh - 390px),570px)}
+}
+#photo-zoom{display:grid;grid-template-columns:44px minmax(0,1fr) 44px 68px;gap:6px;align-items:center;margin:0 auto 10px;max-width:460px}
+#photo-zoom button{min-height:44px;padding:0;font-size:19px;touch-action:manipulation}
+#photo-zoom button:last-child{font:14px system-ui;font-variant-numeric:tabular-nums;color:#ffe4ae}
+#photo-zoom input{width:100%;min-width:0;height:44px;margin:0;accent-color:#ebcd90;touch-action:none}
+#gift-text{box-sizing:border-box;width:100%;background:#31463c;border:1px solid #708375;border-radius:10px;padding:10px;color:#fff5de;font-size:16px}
+#gift-text[hidden],#gift-photo-row[hidden]{display:none}
+#gift-help{font-size:13px;color:#cecec1;margin:4px 0 12px}
+#photo-greeting{max-width:62%;min-width:0}
+#mist-tools{position:absolute;left:4px;bottom:10px;z-index:4;display:flex;gap:6px}
+#mist-tools[hidden]{display:none}
+#mist-tools button{background:#162e27ee;color:#ffe6ab;font-size:13px;min-height:44px;padding:6px 12px}
+#canvas.writing{cursor:crosshair;-webkit-touch-callout:none}
+html.mist-locked body{position:fixed;top:var(--mist-scroll);left:0;right:0;width:100%;touch-action:none}
+html.mist-locked,html.mist-locked body{overflow:hidden;overscroll-behavior:none}
+.mist-locked #stage{
+ position:fixed;z-index:3;margin:0;top:var(--mist-top);left:var(--mist-left);
+ width:var(--mist-width);height:var(--mist-height);touch-action:none
+}
+.mist-locked :is(.lighting,.playbar,.lamp-row,#stage .camera){visibility:hidden;pointer-events:none}
+.mist-locked #mist-tools{
+ position:fixed;left:16px;right:16px;bottom:auto;
+ top:min(calc(var(--mist-top) + var(--mist-height) + 10px),calc(100svh - 56px - env(safe-area-inset-bottom)));
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;
+ border-top:1px solid var(--line);padding-top:8px
+}
+.mist-locked #mist-tools button{padding:5px 2px;touch-action:manipulation}
+.mist-locked #mist-tools #camera-open{background:#ead6aa;color:#21372c;border-color:#ead6aa;font-weight:650}
+#canvas{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+#draw-full{color:#ffe4ae;background:#324837;border-color:#a99261}
+@media(max-width:700px){
+ .intro{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .intro #pick{grid-column:3}
+ .intro #draw-full{grid-column:2;grid-row:1}
+ .intro #pick,.intro #draw-full,.intro #backdrop-open{justify-content:center;width:100%;font-size:13px;min-height:44px;padding:4px 1px}
+ @media(max-width:365px){.intro #pick b,.intro #backdrop-open i{display:none}}
+}
+.draw-screen :is(.mast,.intro,.lighting,.lamp-row,.playbar){display:none}
+.draw-screen body{top:0;height:100%;background-color:#132823}
+.draw-screen #stage{top:calc(52px + env(safe-area-inset-top));left:0;width:100%;height:calc(100svh - 130px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+.draw-screen #draw-heading{position:fixed;top:env(safe-area-inset-top);left:5%;width:90%;height:52px;display:flex;align-items:center;justify-content:space-between;color:#f3deaf;letter-spacing:.1em;font-family:Georgia,serif}
+.draw-screen #draw-note{color:#ccdbce;letter-spacing:0;font:13px system-ui}
+.draw-screen #mist-tools{top:auto;bottom:calc(16px + env(safe-area-inset-bottom));max-width:510px;margin:auto}
+@media(orientation:landscape) and (max-height:480px){
+ .draw-screen #draw-heading{display:none}
+ .draw-screen #stage{top:0;height:100svh;width:calc(100% - 116px)}
+ .draw-screen #mist-tools{grid-template-columns:1fr;right:10px;left:auto;width:100px;bottom:20%;border:0}
+}
+
+@media(max-width:700px){.playbar :is(#sound,#camera-open,#desk-open){grid-column:span 2}}
+html.desk,html.desk body{overflow:hidden;overscroll-behavior:none}
+.desk :is(.mast,.intro,.lighting,.lamp-row,.playbar,#stage .camera,#surprise){display:none}
+.desk #stage{position:fixed;inset:0;z-index:8;margin:0;width:100%;height:100dvh;min-height:0;touch-action:none}
+#desk-tools:not([hidden]){position:fixed;z-index:10;bottom:calc(16px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:10px;border-radius:20px;background:#132820ed;border:1px solid #e9d19a4d;box-shadow:0 8px 28px #0003;width:min(310px,92vw)}
+#desk-hint{grid-column:1/-1;text-align:center;font-size:13px;color:#eadfc8}
+#desk-tools button{min-height:44px;font-size:14px;padding:4px}
+#desk-tools.awake-capable:not([hidden]){grid-template-columns:1fr 1fr 1fr;width:min(354px,95vw)}
+#desk-tools [hidden]{display:none}
+#desk-tools button[aria-pressed=true]{color:#ffe4a9;border-color:#b3a075}
+.mist-locked #desk-open{pointer-events:none}
+</style>
+</head>
+<body data-light="night">
+<header class="mast"><div class="brand"><span aria-hidden="true" class="seal">❄</span>INKMAS</div>
+  <nav><button id="language">EN</button><button id="settings" data-i="settings">设置</button></nav>
+</header>
+<main>
+  <section class="exhibit">
+    <div class="intro">
+      <span class="subtitle" data-i="collection">A Little Christmas</span>
+      <button id="backdrop-open"><i aria-hidden="true"></i><span>更换背景</span></button>
+      <button id="draw-full" hidden>全屏写字</button>
+      <p class="gesture" data-i="hint">拖动角色引导视线，轻点互动，点手拆礼物。双击树顶星星放烟花。长按玻璃写字，拖动旋转，双指缩放。</p>
+      <button class="primary" id="pick"><b aria-hidden="true">＋</b><span data-i="import">导入我的角色</span></button>
+      <input id="file" type="file" accept=".vrm,application/octet-stream" hidden>
+      <span id="status" role="status"></span><button id="cancel" data-i="cancel" hidden>取消导入</button>
+    </div>
+    <div class="display" id="stage"><div class="halo" aria-hidden="true"></div><div class="table-shadow" aria-hidden="true"></div>
+      <canvas id="canvas" tabindex="0" data-label="canvas"></canvas>
+      <div id="fallback" hidden><img src="data:," alt=""><p data-i="fallback">静态预览 · WebGL2 不可用</p><button id="retry" data-i="retry">重试</button></div>
+      <div id="draw-heading" hidden><span>❄　INKMAS</span><small id="draw-note" role="status"></small></div>
+      <div id="mist-tools" hidden><button id="mist-clear">重写</button><button id="mist-done">擦净</button></div><div class="camera"><button id="reset" data-label="reset" title="恢复初始视角">⟲</button></div>
+      <div id="surprise" class="winter-note" role="status" hidden></div>
+    </div>
+  </section>
+  <section class="lighting"><h2 data-i="light">场景光照</h2><div class="modes" role="group" data-label="light">
+    <button data-mode="morning"><span class="swatch morning" aria-hidden="true">☀</span><span data-i="morning">雪日清晨</span></button>
+    <button data-mode="golden"><span class="swatch golden" aria-hidden="true">◒</span><span data-i="golden">冬日黄昏</span></button>
+    <button data-mode="night"><span class="swatch night" aria-hidden="true">☾</span><span data-i="night">平安夜</span></button>
+  </div></section>
+  <div class="lamp-row"><button id="room-lamp" aria-pressed="true">场景灯</button><button id="pine-lamp" aria-pressed="false">圣诞树灯串</button></div>
+  <section class="playbar" data-label="interact">
+    <button id="snow"><span aria-hidden="true">❄</span> <span data-i="snow">扬起雪花</span></button>
+    <button id="perform" data-i="actions">角色动作</button>
+    <button id="camera-open" data-i="photo">拍照</button>
+    <button id="desk-open">陪伴</button>
+    <button id="sound" aria-pressed="false" data-i="soundOn">开启声音</button>
+  </section>
+</main>
+<div id="desk-tools" hidden><span id="desk-hint"></span><button id="desk-power"></button><button id="desk-awake" hidden></button><button class="primary" id="desk-exit"></button></div>
+<dialog id="backdrop-panel"><div class="dialog-head"><h2>更换背景</h2><button id="backdrop-close">×</button></div>
+<div id="backdrop-grid"></div><input id="wall-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+<button id="wall-load" class="primary">选择本地图片</button><p role="status" id="backdrop-info"></p></dialog>
+<dialog id="drawer"><div class="dialog-head"><h2 data-i="settings">设置</h2><button id="close" data-label="close">×</button></div>
+  <label><span data-i="quality">画质</span><select id="quality"><option value="1" data-i="low">省电</option><option value="1.5" data-i="standard">标准</option><option value="2" data-i="high">高画质</option></select></label>
+  <label><span data-i="motion">减少动态效果</span><input id="reduced" type="checkbox"></label>
+  <button id="sense" aria-pressed="false" data-i="senseOn">启用摇晃感应</button><p id="sensor-state" role="status"></p>
+  <h3 data-i="mixer">声音混音</h3><div id="channels"></div>
+  <h3 data-i="interact">球内互动</h3><div class="adjust"><button id="knock" data-i="knock">轻敲玻璃</button><button id="gift" data-i="gift">打开礼盒</button></div>
+  <label><span id="gift-title">拆礼物祝福</span><select id="gift-mode"><option value="random">随机祝福</option><option value="custom">自定义</option></select></label>
+  <input id="gift-text" type="text" maxlength="48" aria-labelledby="gift-title" hidden><p id="gift-help"></p>
+  <p id="discoveries"></p>
+  <h3 data-i="camera">观察角度</h3><div class="adjust"><button data-act="left" data-i="left">左转</button><button data-act="right" data-i="right">右转</button><button data-act="in" data-i="in">拉近</button><button data-act="out" data-i="out">拉远</button></div>
+  <h3 data-i="avatar">本地角色</h3><p data-i="privacy">模型仅在本机本次会话中读取。</p><button id="remove" data-i="remove" hidden>移除角色</button>
+  <details id="record"><summary data-i="record">渲染记录</summary><dl id="metrics"></dl></details>
+  <a href="./studio.html">INKMAS · 角色工作室</a><br><a href="./THIRD-PARTY.md">Third-party licenses</a>
+</dialog>
+<dialog id="photo-sheet" aria-labelledby="photo-title"><div class="dialog-head"><h2 id="photo-title" data-i="photo">拍照</h2><button id="photo-close" data-label="closePhoto">×</button></div>
+  <div id="photo-frame"></div>
+  <div id="photo-zoom"><button>−</button><input type="range" step="any"><button>＋</button><button>1.00×</button></div>
+  <div class="adjust" id="photo-moves"><label for="photo-action" data-i="actions">角色动作</label><select id="photo-action"><option value="" data-i="keepAction">保持当前动作</option></select><button id="photo-replay" data-i="replayAction" hidden>重播</button><label><input id="photo-freeze" type="checkbox"> <span data-i="freezeFrame">定格当前帧</span></label></div>
+  <label id="gift-photo-row"><span id="gift-caption">拍照祝福</span><select id="photo-greeting"></select></label>
+  <div class="adjust"><select id="ratio" data-label="ratio"><option value="current" data-i="originalRatio"></option><option value="portrait">9:16</option><option value="square">1:1</option></select>
+  <label><input id="transparent-photo" type="checkbox"> <span data-i="transparentPhoto">透明背景</span></label>
+  <button id="shutter" data-i="shoot">拍摄</button><button id="download" data-i="download" hidden></button><button id="share-photo" data-i="share" hidden></button></div>
+  <p id="photo-status" role="status"></p><img id="photo-result" hidden alt="PNG"></dialog>
+<dialog id="action-sheet"><div class="dialog-head"><h2 data-i="actions">角色动作</h2><button id="actions-close" data-label="closeActions">×</button></div>
+  <p id="action-state" role="status"></p><div class="adjust" id="action-list"></div>
+</dialog>
+
+</body></html>
