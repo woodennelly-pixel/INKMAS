@@ -1,9 +1,13 @@
 from pathlib import Path
 src=Path('snowglobe-original.txt').read_text()
 for a,b in [
+('m=performance.now(),h=e=>{let h=t?1:Math.min(1,(e-m)/950)','m=performance.now()-(this.pausedMs||0),h=e=>{let h=t?1:Math.min(1,(e-m)/950)'),
+('this.snow.step(n,t)','!this.photoFrozen&&this.snow.step(n,t)'),
+('this.treeTime=Math.max(0,this.treeTime-n),this.windowTime=Math.max(0,this.windowTime-n)','this.photoFrozen||(this.treeTime=Math.max(0,this.treeTime-n),this.windowTime=Math.max(0,this.windowTime-n))'),
+('let t=!U1||H1;M1(`pick`)','let t=!U1||H1;for(const id of [`desk-open`,`pine-lamp`,`room-lamp`,`draw-full`,`snow`,`perform`,`gift`,`knock`,`sense`])M1(id)?.toggleAttribute(`disabled`,t);M1(`pick`)'),
 ('navigator.language.startsWith(`zh`)?`zh`:`en`','`zh`'),
 ('frame=e=>{let t=this.last?', 'frame=e=>{if(this.companion?.eco&&this.last&&e-this.last<32){this.frameId=requestAnimationFrame(this.frame);return}let t=this.last?'),
-('this.last=e,this.transition?.(e)','this.last=e,companionStep(this,t),this.transition?.(e)'),
+('this.last=e,this.transition?.(e)','this.last=e,companionStep(this,t),this.photoFrozen&&(this.pausedMs=(this.pausedMs||0)+t*1000),!this.photoFrozen&&this.transition?.(e-(this.pausedMs||0))'),
 ('d.close(),C(`gift`)','d.close(),e?.poses?selectMove(e,`unwrap`):C(`gift`)'),
 ("m=e.beginPhoto()","m=(()=>{const close=e.beginPhoto(),release=photoZoom(e);return ()=>{release();close()}})()"),
 ('a?.target&&a.id===e.pointerId','!e.inkWriting&&a?.target&&a.id===e.pointerId'),
@@ -13,7 +17,7 @@ for a,b in [
 ('let S=0;function C(t)','function C(t)'),
 ('n||(r.fillStyle=this.photoBackground(),r.fillRect(0,0,e,t))','n||drawBackground(this,r,e,t)'),
 ('e?.photoBackground()??``','photoSurface(e)'),
-('u.onchange=()=>{y(),d()}','u.onchange=()=>{y(),d()};r.addEventListener(`facechange`,y)'),
+('u.onchange=()=>{y(),d()}','u.onchange=()=>{y(),d()};r.addEventListener(`facechange`,y);r.addEventListener(`framingchange`,()=>{let had=!!g||!!n(`photo-status`).textContent;y();if(had)n(`photo-status`).textContent=t()===`zh`?`构图已改变，请重新拍摄`:`Framing changed. Take a new photo.`})'),
 
 ('M1(`status`).textContent=H1?', 'M1(`status`).toggleAttribute(`data-ready`,!H1&&B1===`ready`),M1(`status`).textContent=H1?'),
 ('Snowglobe-', 'INKMAS-'),

@@ -85,7 +85,16 @@ function installMist(world){
   orbit.update()
  }
  new ResizeObserver(frameGlass).observe(stage)
- const label=()=>{full.textContent=L1==='zh'?'全屏写字':'Draw'}
+ let pending=null
+ const label=()=>{
+  full.textContent=L1==='zh'?'全屏写字':'Draw'
+  clear.textContent=L1==='zh'?'重写':'Clear marks'
+  done.textContent=dedicated?(L1==='zh'?'退出全屏':'Exit fullscreen'):(L1==='zh'?'擦净':'Wipe glass')
+  if(dedicated){
+   if(document.fullscreenElement===page)note.textContent=L1==='zh'?'在玻璃上写字或画画':'Draw on the glass'
+   else pageOnly()
+  }
+ }
  label();full.hidden=false
  document.getElementById('language').addEventListener('click',label)
  function pageOnly(){
@@ -106,7 +115,7 @@ function installMist(world){
  }
  document.addEventListener('fullscreenchange',()=>{
   if(!dedicated)return
-  if(document.fullscreenElement===page)ownsFullscreen=true
+  if(document.fullscreenElement===page){ownsFullscreen=true;label()}
   else if(ownsFullscreen)leaveFullscreen()
  })
  let lockedWidth=0,scrollTop=0,rotation=true
@@ -157,7 +166,7 @@ function installMist(world){
   }
   if(ownsFullscreen&&document.fullscreenElement===page)document.exitFullscreen().catch(()=>{})
   ownsFullscreen=false
-  cancelHold();stroke=null;last=null
+  cancelHold();stroke=null;last=null;pending=null
   unlockLayout()
   pinned=keep
   if(keep){
@@ -191,8 +200,7 @@ function installMist(world){
   }else{
    rest=0;last=null
   }
-  clear.textContent=L1==='zh'?'重写':'Clear marks'
-  done.textContent=dedicated?(L1==='zh'?'退出全屏':'Exit fullscreen'):(L1==='zh'?'擦净':'Wipe glass')
+  label()
   lockLayout()
   tools.hidden=false;canvas.classList.add('writing')
   update()
@@ -200,7 +208,7 @@ function installMist(world){
  function update(){
   if(!active)return
   const now=performance.now(),dt=Math.min(.2,(now-prev)/1000);prev=now
-  start+=dt
+  if(!world.photoFrozen)start+=dt
   if(world.photoMode||dedicated||pinned)rest=0
   else if(stroke===null&&!document.hidden)rest+=dt
   if(rest>=7.5){exit();return}
@@ -214,7 +222,7 @@ function installMist(world){
   if(contacts.size>1){
    world.finger=null
    if(dedicated&&!world.photoMode){e.stopImmediatePropagation();return}
-   if(!world.photoMode)exit()
+   if(!world.photoMode){if(pinned){stroke=null;pending=null;last=null}else exit()}
    return
   }
   if(e.button!==0||world.photoMode||world.companion)return
@@ -223,7 +231,9 @@ function installMist(world){
    // paint() clips at the glass without switching back to camera control.
    rest=0
    world.finger={id:e.pointerId,x:e.clientX,y:e.clientY,following:true}
-   stroke=e.pointerId;last=null;paint(e);return
+   stroke=e.pointerId;last=null
+   if(pinned&&!dedicated)pending=e;else paint(e)
+   return
   }
   const hit=world.pick(e.clientX,e.clientY)
   if(hit==='avatar'&&trackingOn&&!world.parcel&&['idle','sit'].includes(world.poses?.action)){
@@ -254,6 +264,10 @@ function installMist(world){
   if(!active||world.photoMode||e.pointerId!==stroke)return
   e.stopImmediatePropagation()
   if(e.cancelable)e.preventDefault()
+  if(pending){
+   if(Math.hypot(e.clientX-pending.clientX,e.clientY-pending.clientY)<4)return
+   paint(pending);pending=null
+  }
   const points=e.getCoalescedEvents?.()
   if(points?.length)for(const point of points)paint(point)
   else paint(e)
@@ -263,10 +277,12 @@ function installMist(world){
    if(world.finger.following)e.inkWriting=true
    world.finger=null
   }
+  if(active&&!world.photoMode)e.inkWriting=true
   contacts.delete(e.pointerId);cancelHold()
   if(e.pointerId===stroke){
    e.inkWriting=true
-   stroke=null;last=null;rest=0
+   if(pending&&e.type==='pointerup')paint(pending)
+   pending=null;stroke=null;last=null;rest=0
   }
  }
  for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,release,true)
@@ -280,7 +296,7 @@ function installMist(world){
    if(!world.photoMode&&(waiting||active)&&e.touches.length===1&&e.cancelable)e.preventDefault()
   },{capture:true,passive:false})
  }
- window.addEventListener('blur',()=>{contacts.clear();world.finger=null;stroke=null;cancelHold()})
+ window.addEventListener('blur',()=>{contacts.clear();world.finger=null;stroke=null;pending=null;cancelHold()})
  document.getElementById('reset').addEventListener('click',exit)
  clear.onclick=resetMask;done.onclick=()=>dedicated?leaveFullscreen():exit()
  world.mist={update,get active(){return active}}

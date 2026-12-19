@@ -100,14 +100,15 @@ let bb=new T.Box3().setFromObject(m,true),h=bb.max.y-bb.min.y;if(!isFinite(h)||h
 if(model){s.remove(model);VRMUtils.deepDispose(model)}
 model=add(new T.Group);model.add(m);vrm=v;height=h;model.scale.setScalar(2.45/h);model.position.set(-bb.getCenter(new T.Vector3).x*2.45/h,.42-bb.min.y*2.45/h,.21)
 bones=Object.create(null);rest=Object.create(null);model.updateMatrixWorld(true)
-m.traverse(b=>{if(b.isBone){bones[b.name]=b;rest[b.name]={p:b.position.clone(),q:b.quaternion.clone(),w:b.getWorldQuaternion(new T.Quaternion())}}})
-joint=bones.Head?'Head':Object.keys(bones)[0];pose=face=0;settings={};hat=add(new T.Group,0,0,0,model)
+const mapped=new Set(Object.values(v?.humanoid?.humanBones||{}).map(entry=>entry.node))
+m.traverse(b=>{if(b.isBone||mapped.has(b)||/^(Mouth_Joe|Mouth_Corner_[LR]|Head_Eyeblow_[LR])$/.test(b.name)){bones[b.name]=b;rest[b.name]={p:b.position.clone(),q:b.quaternion.clone(),w:b.getWorldQuaternion(new T.Quaternion())}}})
+joint=v?.humanoid?.getRawBoneNode('head')?.name|| (bones.Head?'Head':Object.keys(bones)[0]);pose=face=0;settings={};hat=add(new T.Group,0,0,0,model)
 let head=bones.Head||v?.humanoid.getRawBoneNode('head')
 if(head){hat.position.copy(bb.getCenter(new T.Vector3));hat.position.y=bb.max.y-h*.055;head.attach(hat)}else hat.position.y=bb.max.y
 hat.scale.setScalar(h/2.45)
 cyl(.05,.35,.53,red,.065,.25,0,hat).rotation.z=-.24
 mesh(new T.TorusGeometry(.33,.072,14,44),cream,0,0,0,hat).rotation.x=pi/2;ball(.105,cream,.12,.51,0,hat)
-hat.visible=!!bones.Mouth_Joe;apply();ui();tell('');home()
+hat.visible=!!bones.Mouth_Joe?.isBone;apply();ui();tell('');home()
 }
 let faces=['自然','微笑','惊喜','生气','坏笑'],poses=['放松','挥手','欢呼','歪头','原始'],params=['左嘴角','右嘴角','下颌','左眉','右眉','脸颊'],vals=[[0,0,0,0,0,0],[70,70,12,20,20,42],[0,0,85,65,65,5],[-42,-42,10,-38,-38,0],[76,-10,0,60,-15,30]]
 function rot(n,x,y,z){let b=bones[n];if(!b)return;let w=rest[n].w;b.quaternion.multiply(w.clone().invert().multiply(new T.Quaternion().setFromEuler(new T.Euler(x,y,z))).multiply(w))}
@@ -142,8 +143,13 @@ if(tab===2){el('h4','圣诞帽');btn(panel,hat.visible?'摘下帽子':'戴上帽
 if(tab===3){el('h4','布景');for(let [n,a] of [['飘雪',flakes],['玻璃球',glass],['树与礼物',decor],['背景',bg]]){let l=el('label',n),i=el('input','',l);i.type='checkbox';i.checked=a.visible;i.onchange=()=>a.visible=i.checked}slider('主光强度',Math.round(s.children[1].intensity*10),0,60,v=>s.children[1].intensity=v/10);btn(panel,'恢复默认角色',init)}
 }
 btn($('article'),'导入造型',()=>{$('#file').accept='.json';$('#file').click()})
-btn($('article'),'保存造型',()=>download(URL.createObjectURL(new Blob([JSON.stringify({pose,face,settings})])),'json'),-1,true)
-async function read(f){try{if(f.name.endsWith('.json')){let q=JSON.parse(await f.text());if(!poses[q.pose]||!faces[q.face]||!q.settings||Object.values(q.settings.r||{}).some(a=>!Array.isArray(a)||a.length!==3||!a.every(Number.isFinite))||q.settings.f&&(!Array.isArray(q.settings.f)||q.settings.f.length!==6||!q.settings.f.every(Number.isFinite)))throw Error();({pose,face,settings}=q);apply();ui()}else await load(await f.arrayBuffer())}catch(e){console.error(e);tell('文件无法读取，请检查格式')}}
+btn($('article'),'保存造型',()=>download(URL.createObjectURL(new Blob([JSON.stringify({pose,face,settings,hat:{visible:hat.visible,size:hat.scale.x/height,position:hat.position.toArray().map(x=>x/height)}})])),'json'),-1,true)
+async function read(f){try{if(f.name.endsWith('.json')){let q=JSON.parse(await f.text());if(!poses[q.pose]||!faces[q.face]||!q.settings||Object.values(q.settings.r||{}).some(a=>!Array.isArray(a)||a.length!==3||!a.every(Number.isFinite))||q.settings.f&&(!Array.isArray(q.settings.f)||q.settings.f.length!==6||!q.settings.f.every(Number.isFinite)))throw Error();if(q.hat!==undefined){
+ const {visible,size,position}=q.hat
+ if(typeof visible!=='boolean'||!Number.isFinite(size)||size<=0||size>2||!Array.isArray(position)||position.length!==3||!position.every(x=>Number.isFinite(x)&&Math.abs(x)<100))throw Error()
+ hat.visible=visible;hat.scale.setScalar(size*height);hat.position.fromArray(position).multiplyScalar(height)
+}
+({pose,face,settings}=q);apply();ui()}else await load(await f.arrayBuffer())}catch(e){console.error(e);tell('文件无法读取，请检查格式')}}
 $('#file').onchange=e=>{if(e.target.files.length)read(e.target.files[0]);e.target.value=''}
 ondragover=e=>e.preventDefault();ondrop=e=>{e.preventDefault();if(e.dataTransfer.files.length)read(e.dataTransfer.files[0])}
 async function init(){await load(await (await fetch('model.vrm')).arrayBuffer())}

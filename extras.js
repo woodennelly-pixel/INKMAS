@@ -157,10 +157,17 @@ function photoZoom(world){
  minus.onclick=()=>set(+slider.value/1.15)
  plus.onclick=()=>set(+slider.value*1.15)
  reset.onclick=()=>set(1)
- orbit.addEventListener('change',sync)
+ const previous=world.camera.position.clone(),target=orbit.target.clone()
+ function changed(){
+  sync()
+  if(previous.distanceToSquared(world.camera.position)+target.distanceToSquared(orbit.target)<1e-8)return
+  previous.copy(world.camera.position);target.copy(orbit.target)
+  document.getElementById('photo-sheet').dispatchEvent(new Event('framingchange'))
+ }
+ orbit.addEventListener('change',changed)
  sync()
  return ()=>{
-  orbit.removeEventListener('change',sync)
+  orbit.removeEventListener('change',changed)
   orbit.maxDistance=oldMax
   slider.oninput=minus.onclick=plus.onclick=reset.onclick=null
  }
