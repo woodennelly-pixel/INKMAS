@@ -5268,7 +5268,7 @@ function giftProps(world){
    ctx.restore()
   }
   if(lines.length===1)line(lines[0],28,1280,510)
-  if(lines.length===2){line(lines[0],-205,lines[0]==='SPLATOON'?1090:990,352);if(/^SPLATOONの[MS]$/.test(greeting)){
+  if(lines.length===2){line(lines[0],-205,990,352);if(/^splatoonの[MS]$/.test(greeting)){
     line('の',166,166,164,-293);line(lines[1].slice(-1),180,575,360,94)
    }else line(lines[1],180,1390,354)}
   if(lines.length===3)lines.forEach((str,i)=>line(str,(i-1)*248,i?1360:990,215))
@@ -5524,7 +5524,7 @@ function giftStep(world,dt){
 }
 
 const everydayGreetings=['Merry Christmas','Happy Holidays','Christmas Magic','Make a Wish','Booyah!','Happy','Lucky！']
-const specialGreetings=['SPLATOONのM','You Found Me!','SPLATOONのS']
+const specialGreetings=['splatoonのM','You Found Me!','splatoonのS']
 const greetingUI=(()=>{
  const byId=id=>document.getElementById(id)
  const mode=byId('gift-mode'),text=byId('gift-text'),photo=byId('photo-greeting')
@@ -5534,7 +5534,7 @@ const greetingUI=(()=>{
   const saved=JSON.parse(localStorage.getItem(key)||'{}')
   text.value=String(saved.text||'').slice(0,48)
   mode.value=saved.custom?'custom':'random'
-  previous=(saved.previous||'').replace(/^splatoonの([MS])$/,'SPLATOONの$1')
+  previous=(saved.previous||"").replace(/^splatoonの([MS])$/i,"splatoonの$1")
  }catch{}
  function save(){
   try{localStorage.setItem(key,JSON.stringify({custom:mode.value==='custom',text:text.value,previous}))}catch{}
@@ -5586,7 +5586,7 @@ const greetingUI=(()=>{
 function greetingLines(line){
  if(line==='Make a Wish')return ['Make a','Wish']
  if(line==='You Found Me!')return ['You Found','Me!']
- if(/^SPLATOONの[MS]$/.test(line))return ['SPLATOON',line.slice(-2)]
+ if(/^splatoonの[MS]$/.test(line))return ['splatoon',line.slice(-2)]
  const chars=typeof Intl.Segmenter==='function'?[...new Intl.Segmenter().segment(line)].map(x=>x.segment):Array.from(line)
  if(chars.length<=10&&!line.includes(' '))return [line]
  const count=chars.length>26?3:2,lines=[]
