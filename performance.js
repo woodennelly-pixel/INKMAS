@@ -16,10 +16,10 @@ function smileEyes(scene){
     float arch=.015*(1.-x*x)+.005*x;
     float closure=max(lid,blinkAmount);
     float edge=abs(y-arch*lid+.006*(1.-x*x)*blinkAmount);
-    float w=mix(.10,.0050,smoothstep(0.,1.,closure));
+    float w=mix(.040,.0050,closure)+.026*(1.-smoothstep(0.,.10,closure));
     float openEye=1.-smoothstep(w-.001,w+.001,edge);
     vec3 ink=vec3(.0006,.0004,.0007);
-    vec3 shine=mix(diffuseColor.rgb,vec3(.99,.99,.94),smoothstep(.68,.96,lid));
+    vec3 shine=mix(diffuseColor.rgb,vec3(.99,.99,.94),smoothstep(.86,.99,lid));
     openEye*=1.-smoothstep(.99,1.09,abs(x))*smoothstep(.63,.98,closure);
     shine=mix(shine,vec3(.99,.99,.94),smoothstep(.88,1.,blinkAmount));
     diffuseColor.rgb=mix(ink,shine,openEye);
@@ -29,7 +29,9 @@ function smileEyes(scene){
  return value
 }
 
+const faceMoves=[...Bd,"unwrap"]
 const facePlan={
+ unwrap:[.022,.022,.015,0,.005,.005,0],
  idle:[.007,.007,.004,0,.004,.004],
  sit:[.015,.015,.012,0,.003,.003],
  cheer:[.020,.020,.061,.32,.004,.004],
@@ -43,14 +45,16 @@ const facePlan={
  nod:[.015,.015,.009,.008,.005,.005],
  touch:[.004,.008,-.009,.155,.018,.012]
 }
-const actionTitles=['站立','跃起欢呼','招手','张开双臂','挥手','歪头','看雪','轻跳','席地坐','点头问好','摸玻璃','许愿']
+const actionTitles=['站立','跃起欢呼','招手','张开双臂','挥手','歪头','看雪','轻跳','席地坐','点头问好','摸玻璃','许愿','拆礼物']
+let noEyeCue=new Set()
 let previewFace=null,activeProfile='',savedFaces={}
 function loadFaces(hash){
  activeProfile='inkmas.faces.v1.'+hash
- savedFaces={};mood='auto'
+ savedFaces={};noEyeCue.clear();mood='auto'
  try{
   const data=JSON.parse(localStorage.getItem(activeProfile)||'{}')
-  for(const name of Bd)if(Array.isArray(data[name])&&[6,7].includes(data[name].length)&&data[name].every(n=>Number.isFinite(n)&&Math.abs(n)<=.35))savedFaces[name]=data[name]
+  for(const name of faceMoves)if(Array.isArray(data[name])&&[6,7,9].includes(data[name].length)&&data[name].every(n=>Number.isFinite(n)&&Math.abs(n)<=.35))savedFaces[name]=data[name]
+  for(const name of faceMoves)if(savedFaces[name]&&data.manualEyes?.includes?.(name))noEyeCue.add(name)
  }catch{}
 }
 function actionEyes(p){
@@ -74,7 +78,7 @@ function autoFace(p){
  // layer over the saved smile-eye amount, independently of random blinks.
  if(user){
   const face=withEyes(user).slice()
-  const cue=actionEyes(p)
+  const cue=noEyeCue.has(k)?0:actionEyes(p)
   face[6]+=(.1-face[6])*cue
   return face
  }
@@ -111,8 +115,8 @@ const expressions={
  surprise:[.001,.001,-.023,.295,.026,.026,.055]
 }
 function withEyes(face){
- if(face.length===7)return face
- return [...face,.1*Ud((face[2]-.019)/.026)*Ud((face[3]-.04)/.15)]
+ if(face.length===9)return face
+ return [...face.slice(0,6),face[6]??(.1*Ud((face[2]-.019)/.026)*Ud((face[3]-.04)/.15)),0,0]
 }
 let mood='auto'
 const faceCache=new WeakMap()
@@ -141,10 +145,6 @@ function setFace(p,dt,snap=false){
   const nodes=names.map(n=>scene.getObjectByName(n))
   if(!nodes[0]||!nodes[1]||!nodes[2]||nodes[0].parent!==p.vrm.humanoid.getRawBoneNode('head'))return
   state={eyes:smileEyes(scene),nodes,base:nodes.map(n=>n&&[n.position.clone(),n.quaternion.clone()]),v:withEyes(expressions.natural),scale:nodes[0].position.distanceTo(nodes[1].position)/.146}
-  if(scene.getObjectByName('MallowWinterBear')){
-   state.bear=['L','R'].map(side=>scene.getObjectByName('BearEye'+side))
-   state.eyes={value:0,blink:{value:0},gaze:{value:new W()}}
-  }
   const brows=scene.getObjectByName('Eyeblow01_Model__M_TeamColor')?.geometry?.attributes.position
   if(brows)state.browMesh={pos:brows,rest:brows.array.slice(),last:0}
   faceCache.set(scene,state)
@@ -166,30 +166,12 @@ function setFace(p,dt,snap=false){
  }
  if(state.eyes)state.eyes.value=U.clamp(v[6]*10,0,1)
  animateBlink(state,dt,snap)
- if(state.bear){
-  const closure=Math.max(state.eyes.blink.value,state.eyes.value)
-  const gaze=state.eyes.gaze.value
-  state.bear.forEach((eye,i)=>{
-   const j=i?-1:1
-   eye.position.set(.137*j-.34*gaze.x,.187+.4*gaze.y,.252)
-   eye.scale.y=1-.87*closure
-   eye.rotation.z=j*.19*closure
-   const corner=nodes[i],brow=nodes[i+3]
-   corner.position.set(j*(.045+v[2]*.37),.092+v[i]*.51,.291)
-   corner.rotation.z=j*(.13+v[i]*17)
-   brow.position.y=.26+v[i+4]
-   brow.rotation.z=j*(-.14+v[i+4]*6)
-  })
-  nodes[2].scale.set(.044+.35*v[2],.009+.11*v[3],.009)
-  nodes[2].position.y=.087-.05*v[3]
-  return
- }
  nodes.forEach((b,i)=>{
   if(!b)return
   b.position.copy(base[i][0]);b.quaternion.copy(base[i][1])
   if(i<2){b.position.x+=scale*v[i];b.position.z+=scale*(i?-1:1)*v[2];b.position.y-=scale*Math.max(0,v[2])*.27}
   else if(i===2){b.rotateZ(v[3]*2.25);b.position.x+=scale*.001*joy}
-  else if(i<7){b.position.x+=scale*v[4+(i-3)%2];b.rotateY((i%2?1:-1)*joy*.08)}
+  else if(i<7){b.position.x+=scale*v[4+(i-3)%2];b.rotateY((i%2?1:-1)*(joy*.08+v[7+(i-3)%2]*Math.PI*1000/180))}
   else b.position.x+=scale*(v[0]+v[1])*(.3+.37*joy)
  })
 }
@@ -392,21 +374,35 @@ function performExtra(p,reduce){
 }
 // A frozen photo owns its facial values, separate from saved action presets.
 let frozenFace=null
+function captureFace(state){
+ return {values:state.v.slice(),blink:state.eyes?.blink.value||0,time:state.blinkTime}
+}
+function restoreBlink(state,frame){
+ if(state?.eyes){state.eyes.blink.value=frame.blink;state.blinkTime=frame.time}
+}
 function applyFrozenFace(values){
  frozenFace.values=values.slice()
+ frozenFace.keepBlink=values[6]===frozenFace.original[6]&&['auto','custom'].includes(frozenFace.preset)
  previewFace=frozenFace.values
  setFace(U1.poses,0,true)
+ if(frozenFace.keepBlink)restoreBlink(faceCache.get(U1.current.scene),frozenFace)
  previewFace=null
  U1.render()
  document.getElementById('photo-sheet').dispatchEvent(new Event('facechange'))
 }
 function installMood(){
  const picks=[];let direct
- const switches=['drawer','action-list'].flatMap(id=>['track','glance','blink'].map(kind=>{
+ const switches=['drawer','action-list'].flatMap(id=>['track','glance','blink','walk'].map(kind=>{
   const row=document.createElement('label'),input=document.createElement('input')
   input.type='checkbox';input.id=id+'-'+kind;input.setAttribute('role','switch')
   row.append(document.createElement('span'),input)
   input.onchange=()=>{
+   if(kind==='walk'){
+    roamOn=input.checked
+    try{localStorage.setItem(roamKey,roamOn?'on':'off')}catch{}
+    if(!roamOn&&!U1?.companion)parkRoam(U1?.poses,true)
+    sync();return
+   }
    if(kind==='blink')blinkEnabled=input.checked
    else if(kind==='track')trackingOn=input.checked
    else glanceEnabled=input.checked
@@ -420,6 +416,12 @@ function installMood(){
  function sync(){
   const available=!!U1?.current?.scene.getObjectByName('Mouth_Joe')
   for(const {input,kind} of switches){
+   if(kind==='walk'){
+    input.checked=roamOn
+    input.parentElement.firstChild.textContent=L1==='zh'?'普通模式自动走动':'Walk in normal view'
+    input.parentElement.hidden=!U1?.poses?.bones.has('leftFoot')
+    continue
+   }
    if(kind==='track'){
     input.checked=trackingOn
     input.parentElement.firstChild.textContent=L1==='zh'?'视线跟随手指':'Follow touch'
@@ -469,14 +471,14 @@ function installMood(){
  }
  for(const id of ['camera-open','perform','photo-freeze','photo-close','language'])document.getElementById(id).addEventListener('click',()=>requestAnimationFrame(sync))
  function releaseFrame(){
-  if(frozenFace&&U1?.poses)applyFrozenFace(frozenFace.original)
+  if(frozenFace&&U1?.poses){frozenFace.preset='auto';applyFrozenFace(frozenFace.original)}
   frozenFace=null
   sync()
  }
  document.getElementById('photo-freeze').addEventListener('change',e=>{
   if(!e.target.checked){releaseFrame();return}
   const state=faceCache.get(U1?.current?.scene)
-  if(state)frozenFace={original:state.v.slice(),values:state.v.slice(),preset:'auto'}
+  if(state)frozenFace={...captureFace(state),original:state.v.slice(),keepBlink:true,preset:'auto'}
   sync()
  })
  document.getElementById('photo-sheet').addEventListener('close',releaseFrame)
@@ -491,16 +493,17 @@ function faceEditor(sync){
  <div class="face-body"><div class="face-side"><canvas id="face-preview" width="560" height="352"></canvas>
  <label><span>对应动作</span><select id="face-action"></select></label>
  <label><span>表情起点</span><select id="face-base"></select></label></div>
- <div id="face-sliders"></div></div>
+ <div id="face-controls"><small id="face-sides"></small><div id="face-sliders"></div>
+ <label id="face-cues"><span></span><input type="checkbox" id="face-follow"></label></div></div>
  <div class="adjust"><button id="face-reset">恢复默认</button><button id="face-save" class="primary">保存到动作</button></div>
  <small id="face-status" role="status"></small>`
  document.body.append(box)
  const q=id=>box.querySelector('#face-'+id),action=q('action'),preset=q('base'),canvas=q('preview')
- Bd.forEach((k,i)=>action.add(new Option(actionTitles[i],k)))
+ faceMoves.forEach((k,i)=>action.add(new Option(actionTitles[i],k)))
  const keys=['default',...Object.keys(expressions),'custom']
  keys.forEach((k,i)=>preset.add(new Option(['动作默认','自然','微笑','开怀笑','得意','惊喜','自定义'][i],k)))
  preset.options[6].disabled=true
- let frozen=false,pending=0,draft=[],inputs=[]
+ let frozen=false,pending=0,draft=[],inputs=[],baseline=[],before,changed=false
  function draw(){
   pending=0
   if(!box.open||!U1?.poses)return
@@ -510,12 +513,12 @@ function faceEditor(sync){
   const cam=U1.camera.clone(),src=U1.renderer.domElement
   const v=faceCache.get(scene)
   if(!v)return
+  if(frozen&&draft[6]===frozenFace.original[6]&&['default','custom'].includes(preset.value))restoreBlink(v,frozenFace)
   const center=v.base[0][0].clone().lerp(v.base[1][0],.5)
-  if(v.bear)center.set(0,.185,.18)
-  else center.x+=.078*v.scale
+  center.x+=.078*v.scale
   const target=head.localToWorld(center.clone())
-  cam.position.copy(head.localToWorld(center.clone().add(v.bear?new K(0,0,1.44):new K(0,1.03*v.scale,0))))
-  cam.up.copy(head.localToWorld(center.clone().add(v.bear?new K(0,1,0):new K(1,0,0))).sub(target).normalize())
+  cam.position.copy(head.localToWorld(center.clone().add(new K(0,1.03*v.scale,0))))
+  cam.up.copy(head.localToWorld(center.clone().add(new K(1,0,0))).sub(target).normalize())
   cam.aspect=canvas.width/canvas.height;cam.fov=28;cam.near=.005;cam.lookAt(target);cam.updateProjectionMatrix()
   const ctx=canvas.getContext('2d')
   try{
@@ -525,22 +528,28 @@ function faceEditor(sync){
  }
  function queue(){if(!pending)pending=requestAnimationFrame(draw)}
  function show(values,origin){
-  draft=withEyes(values).slice();preset.value=origin
+  draft=withEyes(values).slice();baseline=draft.slice();preset.value=origin
   inputs.forEach(([el,out],i)=>{el.value=Math.round(draft[i]*1000);out.value=el.value})
   queue()
  }
  const tr=(a,b)=>L1==="zh"?a:b
  function load(){
   const k=action.value
+  q('follow').checked=!noEyeCue.has(k)
+  q('cues').style.display=['look','wish','embrace','greet','unwrap'].includes(k)?'flex':'none'
   show(savedFaces[k]||facePlan[k],savedFaces[k]?'custom':'default')
-  q('status').textContent=savedFaces[k]?tr('已保存 · 动作闭眼效果会保留','Saved · Move eye cues stay active'):tr('默认表情会随动作渐变，预览显示主要表情。','Preview shows the main expression of this move.')
+  q('status').textContent=savedFaces[k]?tr('已保存 · 表情跟随动作','Saved for this move'):tr('默认表情会随动作渐变，预览显示主要表情。','Preview shows the main expression of this move.')
  }
- const labels=['左嘴角','右嘴角','嘴宽','张嘴','左眉','右眉','笑眼']
+ const labels=['左嘴角','右嘴角','嘴宽','张嘴','左眉','右眉','笑眼','左眉角度','右眉角度']
  labels.forEach((name,i)=>{
   const label=document.createElement('label')
-  const [min,max]=[[-8,34],[-8,34],[-23,66],[0,340],[-7,26],[-7,26],[0,100]][i]
+  const [min,max]=[[-8,34],[-8,34],[-23,66],[0,340],[-7,26],[-7,26],[0,100],[-25,25],[-25,25]][i]
   label.innerHTML='<span>'+name+'</span><input type="range" min="'+min+'" max="'+max+'"><output></output>'
   const el=label.children[1],out=label.children[2];inputs.push([el,out])
+  const undo=document.createElement('button')
+  undo.type='button';undo.textContent='↺';undo.className='face-undo'
+  undo.onclick=()=>{el.value=Math.round(baseline[i]*1000);el.oninput()}
+  label.append(undo)
   el.oninput=()=>{out.value=el.value;draft[i]=+el.value/1000;preset.value='custom';queue();q('status').textContent=frozen?tr('仅用于当前定格','This frame only'):tr('预览中 · 保存后自动跟随动作','Preview · Save to use with this move')}
   q('sliders').append(label)
  })
@@ -554,9 +563,14 @@ function faceEditor(sync){
    sync();box.close();return
   }
   const k=action.value
-  if(reset)delete savedFaces[k];else savedFaces[k]=draft.slice()
+  changed=true
+  if(reset){delete savedFaces[k];noEyeCue.delete(k)}
+  else{
+   savedFaces[k]=draft.slice()
+   if(q('follow').checked)noEyeCue.delete(k);else noEyeCue.add(k)
+  }
   let persisted=true
-  try{localStorage.setItem(activeProfile,JSON.stringify(savedFaces))}catch{persisted=false}
+  try{localStorage.setItem(activeProfile,JSON.stringify({...savedFaces,manualEyes:[...noEyeCue]}))}catch{persisted=false}
   mood='auto';sync();load()
   q('status').textContent=action.selectedOptions[0].text+' · '+(reset?tr('已恢复默认','Reset'):tr('已保存','Saved'))+(persisted?'':tr('（仅本次有效）',' (session only)'))
  }
@@ -564,8 +578,13 @@ function faceEditor(sync){
  q('reset').onclick=()=>storeFace(true)
  q('close').onclick=()=>box.close()
  box.onclose=()=>{
-  previewFace=frozen?frozenFace.values:null;U1.photoFrozen=frozen
-  if(U1.poses)setFace(U1.poses,0,true)
+  cancelAnimationFrame(pending);pending=0
+  const frame=frozen?frozenFace:changed?null:before
+  previewFace=frame?.values||null;U1.photoFrozen=frozen
+  if(U1.poses){
+   setFace(U1.poses,0,true)
+   if(frame&&(!frozen||frame.keepBlink))restoreBlink(faceCache.get(U1.current.scene),frame)
+  }
   previewFace=null;sync();U1.render()
  }
  function open(){
@@ -575,10 +594,17 @@ function faceEditor(sync){
   q('save').textContent=tr('保存到动作','Save to move')
   action.previousSibling.textContent=tr('对应动作','Move')
   preset.previousSibling.textContent=tr('表情起点','Preset')
-  Array.from(action.options).forEach((o,i)=>o.textContent=tr(actionTitles[i],['Stand','Cheer','Two-hand wave','Open arms','Wave','Tilt','Watch snow','Jump','Sit','Nod','Glass','Make a wish'][i]))
+  Array.from(action.options).forEach((o,i)=>o.textContent=tr(actionTitles[i],['Stand','Cheer','Two-hand wave','Open arms','Wave','Tilt','Watch snow','Jump','Sit','Nod','Glass','Make a wish','Unwrap gift'][i]))
   Array.from(preset.options).forEach((o,i)=>o.textContent=tr(['动作默认','自然','微笑','开怀笑','得意','惊喜','自定义'][i],['Default','Neutral','Smile','Grin','Smirk','Surprise','Custom'][i]))
-  inputs.forEach(([el],i)=>el.previousSibling.textContent=tr(labels[i],['Left lip','Right lip','Width','Jaw','L brow','R brow','Smile eyes'][i]))
-  action.value=U1.poses.queued||U1.poses.action
+  inputs.forEach(([el],i)=>el.previousSibling.textContent=tr(labels[i],['Left lip','Right lip','Width','Jaw','L brow','R brow','Smile eyes','L brow tilt','R brow tilt'][i]))
+  q('sides').textContent=tr('左右以角色自身为准 · ↺ 还原该项','Character’s left and right · ↺ Reset one')
+  q('cues').firstElementChild.textContent=tr('跟随动作自动闭眼','Follow move eye cues')
+  q('cues').style.display='none'
+  inputs.forEach(([el])=>el.parentElement.lastChild.setAttribute('aria-label',tr('还原','Reset ')+el.previousSibling.textContent))
+  const state=faceCache.get(U1.current.scene)
+  if(!state)return
+  before=captureFace(state);changed=false
+  action.value=U1.parcel?'unwrap':U1.poses.queued||U1.poses.action
   frozen=U1.photoFrozen;U1.photoFrozen=true
   action.parentElement.hidden=frozen
   action.parentElement.style.display=frozen?'none':''
@@ -590,7 +616,13 @@ function faceEditor(sync){
   }
   box.showModal();box.scrollTop=0
   if(frozen)show(frozenFace.values,frozenFace.preset==='auto'?'default':frozenFace.preset)
-  else load()
+  else{
+   load()
+   if(mood!=='auto'){
+    show(expressions[mood],mood)
+    q('status').textContent=tr('从当前表情开始微调','Editing current preset')
+   }
+  }
  }
  for(const id of ['mood','photo-mood']){
   const button=document.createElement('button')
@@ -686,6 +718,8 @@ function nearPine(world,hit){
 function selectMove(world,key,loop=false,side='left'){
  const p=world?.poses
  if(!p||world.photoFrozen)return
+ if(!world.companion&&p.roam){p.roam.first=false;parkRoam(p,true)}
+ if(p.manualPose){releaseJointPose(p);world.refreshPoseEditor()}
  p.egg=null
  const rising=p.action==='sit'&&!world.parcel&&key!=='unwrap'
  const pose={age:0,duration:rising?.48:.30,ankle:ankleLevel(p),bones:new Map(),position:p.placement.position.clone(),rotation:p.placement.quaternion.clone()}

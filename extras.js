@@ -309,9 +309,137 @@ function stepFireworks(w,dt){
 }
 
 // Advance only during visible animation frames, never catch up after a hidden tab.
+// Snowfield in miniature coordinates. Expand each prop by the walking clearance.
+function snowPathClear(x,z,X,Z){
+ const dx=X-x,dz=Z-z
+ if(Math.max(Math.hypot(x,z),Math.hypot(X,Z))>1.26||Math.min(z,Z)<.39)return false
+ for(const [a,b,r] of [[-.77,-.26,.94],[-.18,-1.04,.69],[-.97,.62,.55],[-1.22,.29,.51],[-.71,.71,.46],[.96,.51,.53]]){
+  const t=Math.max(0,Math.min(1,((a-x)*dx+(b-z)*dz)/(dx*dx+dz*dz||1)))
+  if(Math.hypot(x+t*dx-a,z+t*dz-b)<r)return false
+ }
+ // Cabin front is rotated towards the path.
+ return Math.min(z-.28*x,Z-.28*X)>.29
+}
+function planStroll(p,d){
+ const x=p.initialX,z=p.initialZ
+ const legs=[]
+ for(const side of ['left','right']){
+  const nodes=['UpperLeg','LowerLeg','Foot'].map(k=>p.bones.get(side+k)?.node)
+  if(nodes.some(n=>!n))return false
+  const [hip,knee,foot]=nodes.map(n=>n.getWorldPosition(new K()))
+  const a=hip.distanceTo(knee),b=knee.distanceTo(foot)
+  if(Math.min(a,b)<.045)return false
+  legs.push({side,a,b})
+ }
+ const length=Math.min(...legs.map(l=>l.a+l.b))
+ for(let i=0;i<40;i++){
+  const home=i===39||(!i&&Math.random()<.3)
+  const X=home?d.home.x:Math.random()*1.22-.52,Z=home?d.home.z:.4+Math.random()*.84
+  const distance=Math.hypot(X-x,Z-z)
+  if(distance<.32||!snowPathClear(x,z,X,Z))continue
+  const yaw=Math.atan2(X-x,Z-z),steps=Math.max(3,Math.ceil(distance/(length*.34))+1)
+  const turns=Math.ceil(Math.abs(yaw)/.72)
+  p.stroll={x,z,X,Z,legs,length,yaw,steps,turns,time:0}
+  return true
+ }
+ return false
+}
+function endStroll(p){
+ if(!p?.stroll)return
+ p.stroll=null
+ p.placement.rotation.y=0
+ for(const side of ['left','right'])for(const k of ['UpperLeg','LowerLeg','Foot'])p.turn(side+k,0,0,0)
+}
+function animateStroll(p,dt){
+ const s=p.stroll
+ if(!s)return
+ if(p.action!=='idle'){endStroll(p);return}
+ const {legs,length,x,z,X,Z,yaw,steps,turns}=s
+ const turnTime=turns*.30,walkTime=steps*.39
+ const t=s.time+=Math.min(.09,dt)
+ const clamp=v=>Math.min(1,Math.max(0,v)),ease=v=>v*v*(3-2*v)
+ const progress=clamp((t-turnTime)/walkTime)
+ const turn=turnTime?ease(clamp(t/turnTime))-ease(clamp((t-turnTime-walkTime)/turnTime)):0
+ p.placement.rotation.y=yaw*turn
+ const u=progress*steps,step=Math.min(steps-1,Math.floor(u)),f=u-step
+ // Start and finish with half strides. The support foot stays at its landing point.
+ const stride=Math.hypot(X-x,Z-z)/(steps-1)
+ const center=step===0?.5*f*f:step===steps-1?step-.5+f-.5*f*f:u-.5
+ const ratio=center/(steps-1)
+ p.placement.position.x=p.initialX=x+(X-x)*ratio
+ p.placement.position.z=p.initialZ=z+(Z-z)*ratio
+ const walking=t>=turnTime&&t<turnTime+walkTime
+ const beat=walking?u:t<turnTime?t/.30:(t-turnTime-walkTime)/.30+steps
+ const wave=Math.sin(Math.PI*beat)
+ const drop=walking?length*(.009*Math.sin(Math.PI*progress)+.022*Math.cos(Math.PI*f)**2*Math.min(1,u,steps-u)):0
+ p.placement.position.y-=drop
+ legs.forEach(({side,a,b},i)=>{
+  const swing=(i? -1:1)*wave
+  const landing=step%2===i?Math.max(0,step-1)+(step===0||step===steps-1?1:2)*ease(f):step
+  const forward=walking?(landing-center)*stride:0
+  const down=a+b-drop-length*(walking?.128:.076)*Math.max(0,swing)**2
+  const knee=Math.acos(Math.max(-1,Math.min(1,(down*down+forward*forward-a*a-b*b)/(2*a*b))))
+  const thigh=-Math.atan2(forward,down)-Math.atan2(b*Math.sin(knee),a+b*Math.cos(knee))
+  p.turn(side+'UpperLeg',thigh,0,0)
+  p.turn(side+'LowerLeg',knee,0,0)
+  p.turn(side+'Foot',-thigh-knee,0,0)
+  const arm=p.bones.get(side+'UpperArm')?.node
+  if(arm)arm.quaternion.premultiply(p.rotation.setFromAxisAngle(s.axis??=new K(1,0,0),walking?forward/length*.94:0))
+ })
+ if(t>=2*turnTime+walkTime)endStroll(p)
+}
+// Ordinary view owns its own home position. Never let a walk alter the
+// reference frame used by the pose editor, camera or companion.
+const roamKey='inkmas.autoWalk'
+let roamOn=true
+try{roamOn=localStorage.getItem(roamKey)!=='off'}catch{}
+function parkRoam(p,home=false){
+ const d=p?.roam
+ if(!d)return
+ d.wait=10
+ if(d.away){
+  endStroll(p)
+  if(home){
+   p.initialX=d.home.x;p.initialZ=d.home.z
+   p.placement.position.x=p.initialX;p.placement.position.z=p.initialZ
+   d.away=false
+  }
+ }
+}
+function roamStep(w,dt){
+ const p=w.poses
+ if(!p||document.hidden)return
+ const d=p.roam??={home:{x:p.initialX,z:p.initialZ},wait:6,first:p.action==='sit'}
+ if(!roamOn||w.snow.reduced||w.photoMode||p.manualPose||w.parcel||w.mist?.active||p.egg||w.finger||document.querySelector('dialog[open]')){
+  if(p.stroll)parkRoam(p)
+  return
+ }
+ if(p.stroll||p.blend||p.queued||!(p.action==='idle'||(d.first&&p.action==='sit')))return
+ d.wait-=Math.min(.2,dt)
+ if(d.wait>0)return
+ if(p.action==='sit'){
+  d.first=false
+  selectMove(w,'idle')
+  d.wait=1
+  return
+ }
+ d.first=false
+ if(planStroll(p,d))d.away=true
+ d.wait=10+Math.random()*12
+}
+if(U1){
+ document.addEventListener('click',e=>{
+  if(!U1.companion&&e.target.closest?.('#camera-open,#desk-open,#pose-open,#reset'))parkRoam(U1.poses,true)
+ },true)
+ window.addEventListener('pointerdown',()=>{
+  if(!U1.companion)parkRoam(U1.poses)
+ },true)
+}
 function companionStep(w,dt){
+ if(!w.companion)return roamStep(w,dt)
  const d=w.companion
  if(!d||document.hidden||!w.poses||w.parcel)return
+ if(w.poses.stroll)return
  d.remaining-=Math.min(.25,dt)
  if(d.remaining>0)return
  const p=w.poses
@@ -319,6 +447,11 @@ function companionStep(w,dt){
   selectMove(w,'idle')
   d.remaining=6+Math.random()*6
  }else if(p.action==='idle'){
+  if(!d.afterWalk&&!p.manualPose&&!p.blend&&planStroll(p,d)){
+   d.afterWalk=true;d.remaining=4+Math.random()*5
+   return
+  }
+  d.afterWalk=false
   if(!d.moves.length)d.moves=['look','wave','tilt','nod','sit','look','sit']
   const options=d.moves.filter(m=>m!==d.last)
   const move=options.length?options[Math.floor(Math.random()*options.length)]:d.moves[0]
@@ -367,6 +500,90 @@ function installCompanion(w){
   labels();reveal()
  }
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncWake(w.companion)})
+ const btn=id=>el('desk-'+id), tr=(zh,en)=>L1==='zh'?zh:en
+ const settings=btn('settings'),panel=btn('panel')
+ let prefs={}
+ try{prefs=JSON.parse(localStorage.getItem('inkmas.desk.v1'))||{}}catch{}
+ const valid=n=>Number.isInteger(n)&&n>=1&&n<=180
+ const durations=[valid(prefs.focus)?prefs.focus:25,valid(prefs.rest)?prefs.rest:5]
+ let last=prefs.last,count=Number.isInteger(prefs.count)?prefs.count:0,volatile=false
+ function persist(){
+  try{localStorage.setItem('inkmas.desk.v1',JSON.stringify({focus:durations[0],rest:durations[1],last,count}))}catch{volatile=true}
+ }
+ function day(date){return Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/86400000}
+ let phase=0,left=durations[0]*60000,end=0,ticker,notice='',timer=false
+ const pad=n=>String(n).padStart(2,'0')
+ const landscape=matchMedia('(orientation: landscape)')
+ landscape.addEventListener('change',draw)
+ function draw(){
+  if(!w.companion)return
+  const now=new Date(),today=day(now)
+  if(end&&!document.hidden){
+   left=Math.max(0,end-Date.now())
+   if(!left){
+    end=0
+    if(!phase){
+     if(w.poses&&!w.parcel){endStroll(w.poses);selectMove(w,'cheer');w.companion.remaining=12}
+     if(!w.garlandOn)toggleGarland(w)
+    }
+    notice=phase?tr('休息结束','Break complete'):tr('专注完成','Focus complete')
+    phase=1-phase;left=durations[phase]*60000
+    timer=true;reveal()
+   }
+  }
+  const sec=Math.ceil(left/1000),mode=phase?tr('休息','Break'):tr('专注','Focus')
+  function label(id,value){if(btn(id).textContent!==value)btn(id).textContent=value}
+  const wide=landscape.matches
+  const countdown=pad(Math.floor(sec/60))+':'+pad(sec%60)
+  const state=(notice?notice+' · ':'')+mode+(end?tr('中',' in progress'):left<durations[phase]*60000?tr('已暂停',' paused'):tr('待开始',' ready'))
+  label('digits',timer&&!wide?countdown:pad(now.getHours())+':'+pad(now.getMinutes()))
+  label('date',timer&&!wide?state:now.toLocaleDateString(tr('zh-CN','en-US'),{month:'short',day:'numeric',weekday:'long'}))
+  label('countdown',countdown)
+  label('status',state)
+  btn('mode').hidden=wide
+  label('mode',timer?tr('时钟','Clock'):tr('番茄钟','Timer'))
+  label('run',end?tr('暂停','Pause'):left<durations[phase]*60000?tr('继续','Resume'):tr('开始','Start ')+mode)
+  label('reset',tr('重置','Reset'))
+  label('edit',tr('自定义时长','Duration'))
+  label('hide',tr('沉浸','Hide'))
+  label('check',(last===today?tr('已打卡','Checked in'):tr('打卡','Check in'))+' · '+(last===today||last===today-1?count:0)+tr(' 天','d')+(volatile?' *':''))
+  btn('check').disabled=last===today
+  panel.hidden=!timer&&!wide
+  btn('mode').setAttribute('aria-pressed',timer)
+  btn('edit').disabled=!!end
+  label('focus-label',tr('专注（1–180 分钟）','Focus (1–180 min)'))
+  label('rest-label',tr('休息（1–180 分钟）','Break (1–180 min)'))
+  label('confirm',tr('保存并重置','Save & reset'))
+  label('cancel',tr('取消','Cancel'))
+  if(volatile)label('hint',tr('浏览器禁止保存，打卡仅本次有效','Storage unavailable · session only'))
+ }
+ btn('check').onclick=()=>{
+  const today=day(new Date())
+  if(last!==today){count=last===today-1?count+1:1;last=today;persist()}
+  draw();reveal()
+ }
+ btn('mode').onclick=()=>{timer=!timer;settings.hidden=true;draw();reveal()}
+ btn('hide').onclick=()=>{bar.hidden=true;settings.hidden=true}
+ btn('run').onclick=()=>{
+  timer=true
+  if(end){draw();end=0}
+  else{notice='';end=Date.now()+left}
+  draw();reveal()
+ }
+ function reset(){phase=0;end=0;left=durations[0]*60000;notice='';settings.hidden=true;draw();reveal()}
+ btn('reset').onclick=reset
+ btn('edit').onclick=()=>{
+  timer=true;draw()
+  btn('focus').value=durations[0];btn('rest').value=durations[1]
+  settings.hidden=false;clearTimeout(hideTimer)
+ }
+ btn('cancel').onclick=()=>{settings.hidden=true;reveal()}
+ settings.onsubmit=e=>{
+  e.preventDefault()
+  durations[0]=btn('focus').valueAsNumber;durations[1]=btn('rest').valueAsNumber
+  persist();reset()
+ }
+ document.addEventListener('visibilitychange',draw)
  let hideTimer,eco=true
  try{eco=localStorage.getItem('inkmas.desk.eco')!=='off'}catch{}
  function labels(){
@@ -385,7 +602,7 @@ function installCompanion(w){
  function reveal(){
   clearTimeout(hideTimer)
   bar.hidden=false
-  hideTimer=setTimeout(()=>{if(!bar.matches(':focus-within')||!bar.querySelector(':focus-visible'))bar.hidden=true},4200)
+  hideTimer=setTimeout(()=>{if(settings.hidden&&(!bar.matches(':focus-within')||!bar.querySelector(':focus-visible')))bar.hidden=true},4200)
  }
  function applyPower(){
   w.companion.eco=eco
@@ -401,11 +618,11 @@ function installCompanion(w){
   if(w.companion||w.photoMode||w.mist?.active)return
   const p=w.poses,o=w.orbit
   clearTimeout(w.starTimer);w.starTimer=null
-  w.companion={quality:w.pixelCap,position:w.camera.position.clone(),target:o.target.clone(),max:o.maxDistance,
+  w.companion={home:{x:p?.initialX,z:p?.initialZ},quality:w.pixelCap,position:w.camera.position.clone(),target:o.target.clone(),max:o.maxDistance,
    auto:w.framing,scroll:scrollY,resting:p?.action==='sit',remaining:5,moves:['look'],reveal,owns:false}
   if(p?.repeatWave&&!w.parcel)selectMove(w,'idle')
   page.classList.add('desk')
-  w.framing=true;applyPower();w.reset();reveal()
+  w.framing=true;applyPower();w.reset();draw();ticker=setInterval(draw,500);reveal()
   if(document.fullscreenEnabled&&!document.fullscreenElement&&page.requestFullscreen)
    page.requestFullscreen({navigationUI:'hide'}).catch(()=>{})
  }
@@ -413,6 +630,14 @@ function installCompanion(w){
   const d=w.companion
   if(!d)return
   releaseWake(d)
+  if(w.poses&&d.home.x!=null){
+   const p=w.poses
+   endStroll(p)
+   p.initialX=d.home.x;p.initialZ=d.home.z
+   if(!p.manualPose&&!w.parcel){p.blend=null;p.placement.position.set(p.initialX,p.initialY,p.initialZ)}
+  }
+  if(end)left=Math.max(1,end-Date.now())
+  end=0;settings.hidden=true;clearInterval(ticker)
   w.companion=null
   clearTimeout(hideTimer);bar.hidden=true
   page.classList.remove('desk')
@@ -442,7 +667,7 @@ if(U1)installCompanion(U1)
 
 // Hidden interactions are layered on the current idle or seated pose.
 function eggsReady(w){
- return w.poses&&!w.photoMode&&!w.parcel&&!w.companion&&!w.mist?.active&&
+ return w.poses&&!w.poses.manualPose&&!w.photoMode&&!w.parcel&&!w.companion&&!w.mist?.active&&
   !document.hidden&&!document.querySelector('dialog[open]')&&['idle','sit'].includes(w.poses.action)
 }
 function eggHit(w,x,y){
@@ -585,3 +810,59 @@ function installEggs(w){
  resetIdle()
 }
 if(U1)installEggs(U1)
+
+// Use the actual brass plate texture for both the settings preview and exported photos.
+function installBasePlate(world){
+ const texture=world.miniature.basePlate
+ if(!texture)return
+ const get=id=>document.getElementById('plate-'+id)
+ const key='inkmas.baseText',input=get('text'),reset=get('reset')
+ const canvas=texture.image,ctx=canvas.getContext('2d')
+ const blank=document.createElement('canvas')
+ blank.width=canvas.width;blank.height=canvas.height
+ blank.getContext('2d').drawImage(canvas,0,0)
+ get('preview').append(canvas)
+ get('edit').hidden=false
+ const segmenter=globalThis.Intl?.Segmenter?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null
+ let saved=true,composing=false
+ function labels(){
+  const zh=L1==='zh'
+  get('title').textContent=zh?'底座刻字':'Base engraving'
+  reset.textContent=zh?'恢复默认':'Reset'
+  get('hint').textContent=saved?(zh?'自动保存在本机，留空恢复默认':'Saved locally. Clear to reset.'):(zh?'当前浏览器仅本次有效':'Available for this session only')
+ }
+ function update(persist){
+  const chars=segmenter?Array.from(segmenter.segment(input.value),part=>part.segment):Array.from(input.value)
+  if(chars.length>20)input.value=chars.slice(0,20).join('')
+  const value=input.value.trim()
+  get('count').textContent=Math.min(chars.length,20)+' / 20'
+  ctx.drawImage(blank,0,0)
+  ctx.save()
+  if(value){
+   ctx.font='600 46px Georgia, "Noto Serif CJK SC", serif'
+   const size=Math.max(20,Math.min(46,Math.floor(46*436/Math.max(1,ctx.measureText(value).width))))
+   ctx.font='600 '+size+'px Georgia, "Noto Serif CJK SC", serif'
+   const m=ctx.measureText(value)
+   ctx.fillText(value,256,44+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2,436)
+  }else{
+   ctx.font='36px Georgia'
+   ctx.fillText('W I N T E R   2 0 2 6',256,57)
+  }
+  ctx.restore()
+  texture.needsUpdate=true
+  if(persist){
+   try{if(value)localStorage.setItem(key,value);else localStorage.removeItem(key);saved=true}
+   catch{saved=false}
+  }
+  labels()
+ }
+ try{input.value=localStorage.getItem(key)||''}catch{saved=false}
+ input.oncompositionstart=()=>{composing=true}
+ input.oncompositionend=()=>{composing=false;update(true)}
+ input.oninput=e=>{if(!composing&&!e.isComposing)update(true)}
+ input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&!composing)input.blur()}
+ reset.onclick=()=>{input.value='';update(true)}
+ document.getElementById('language').addEventListener('click',labels)
+ update(false)
+}
+if(U1)installBasePlate(U1)

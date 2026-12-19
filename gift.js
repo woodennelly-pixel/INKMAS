@@ -1,9 +1,6 @@
 // Hand interaction, using the same camera and render pass as the snowglobe.
 function palmPoint(p,side){
  const joint=k=>p.vrm.humanoid.getNormalizedBoneNode(side+k)?.getWorldPosition(new K)
- if(p.vrm.scene.getObjectByName('MallowWinterBear')){
-  return p.vrm.humanoid.getRawBoneNode(side+'Hand').localToWorld(new K(side==='left'?.058:-.058,0,0))
- }
  const wrist=joint('Hand'),tip=joint('MiddleProximal')||joint('IndexProximal')
  return tip?wrist.lerp(tip,.73):wrist
 }
@@ -196,7 +193,6 @@ function startGift(world,side){
 // Measure the skinned hand once when the arm reaches its stationary pose.
 function surfaceHeight(p,side,palm,size){
  const raw=p.vrm.humanoid.getRawBoneNode(side+'Hand')
- if(p.vrm.scene.getObjectByName('MallowWinterBear'))return .059
  const hands=new Set()
  raw.traverse(b=>hands.add(b))
  const point=new K()
@@ -285,7 +281,8 @@ function giftStep(world,dt){
  const phase=Ud((t-2.86)/.82)
  const old=previewFace
  if(mood==='auto'&&w>.01){
-  const a=withEyes(expressions.happy),b=[...expressions.happy,.1],from=withEyes(autoFace(p))
+  const a=withEyes(savedFaces.unwrap||expressions.happy),b=a.slice(),from=withEyes(autoFace(p))
+  if(!noEyeCue.has('unwrap'))b[6]=.1
   previewFace=a.map((v,i)=>mix(from[i],mix(v,b[i],phase),w))
  }
  setFace(p,dt);previewFace=old
@@ -293,7 +290,7 @@ function giftStep(world,dt){
  if(!root.visible)return true
  const palm=palmPoint(p,"left").lerp(palmPoint(p,"right"),.5)
  const wrist=p.vrm.humanoid.getNormalizedBoneNode(side+'Hand').getWorldPosition(new K)
- const size=p.vrm.scene.getObjectByName('MallowWinterBear')?.96:U.clamp(wrist.distanceTo(palmPoint(p,side))/.100,.71,.96)
+ const size=U.clamp(wrist.distanceTo(palmPoint(p,side))/.100,.71,.96)
  box.rotation.z=reduced?0:.034*Math.sin(t*21)*Wd(t,1.45,2.28)
  evt.support??=Math.max(surfaceHeight(p,"left",palm,size),surfaceHeight(p,"right",palm,size))
  box.position.copy(palm);box.position.y+=evt.support+.126*Math.abs(Math.sin(box.rotation.z))*size

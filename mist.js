@@ -3,10 +3,19 @@
 function installMist(world){
  const canvas=world.canvas,tools=document.getElementById('mist-tools')
  const clear=document.getElementById('mist-clear'),done=document.getElementById('mist-done')
+ const toggle=document.getElementById('mist-mode'),mapping=document.getElementById('mist-map')
+ const mapKey='inkmas.glassMapping'
+ try{if(localStorage.getItem(mapKey)==='front')mapping.value='front'}catch{}
+ let viewing=false,globeMask,brush
+ const width=1536,arc=world.shell.geometry.parameters.thetaLength
+ const height=Math.round(width*arc/(2*Math.PI))
  const N=768, contacts=new Set(), ray=new hc(),uv=new W()
  let layer,pen,mask,hold,waiting,stroke,last,start=0,rest=0,prev=0,active=false
  const fit=()=>Math.sqrt(world.camera.position.distanceToSquared(world.orbit.target)-C1*C1)/(C1*2.12)
  function setup(){
+  // Keep the screen mask and glass UV atlas in parallel. Switching never resamples the handwriting.
+  globeMask=c1(width,height,ctx=>{brush=ctx})
+  globeMask.generateMipmaps=false;globeMask.minFilter=globeMask.magFilter
   mask=c1(N,N,ctx=>{pen=ctx})
   mask.generateMipmaps=false;mask.minFilter=mask.magFilter
   const noise=c1(512,512,ctx=>{
@@ -15,19 +24,19 @@ function installMist(world){
    ctx.putImageData(pixels,0,0)
   })
   const material=new zo({transparent:true,depthWrite:false,depthTest:false,
-   uniforms:{wipe:{value:mask},grain:{value:noise},zoom:{value:1},strength:{value:0},spread:{value:0},origin:{value:new W()}},
+   uniforms:{globeWipe:{value:globeMask},onGlass:{value:true},wipe:{value:mask},grain:{value:noise},zoom:{value:1},strength:{value:0},spread:{value:0},origin:{value:new W()}},
    vertexShader:`
-    varying vec3 eye,normalView;
+    varying vec3 eye,normalView; varying vec2 glassUV;
     void main(){
       vec4 p=modelViewMatrix*vec4(position,1.);
-      eye=p.xyz;
+      eye=p.xyz; glassUV=uv;
       normalView=normalMatrix*normal;
       gl_Position=projectionMatrix*p;
     }`,
    fragmentShader:`
-    varying vec3 eye,normalView;
+    varying vec3 eye,normalView; varying vec2 glassUV;
     uniform float zoom,strength,spread;
-    uniform sampler2D wipe,grain;
+    uniform sampler2D wipe,grain,globeWipe; uniform bool onGlass;
     uniform vec2 origin;
     void main(){
       vec2 st=.5+zoom*eye.xy/(-eye.z);
@@ -35,7 +44,7 @@ function installMist(world){
       float speck=texture2D(grain,st).a;
       float haze=texture2D(grain,st*.043).a*.55+texture2D(grain,st*.011).a*.45;
       float cloud=1.-smoothstep(spread-.29,spread,distance(st,origin)+.08*(haze-.5));
-      float ink=texture2D(wipe,st).a;
+      float ink=onGlass?texture2D(globeWipe,glassUV).a:texture2D(wipe,st).a;
       float rim=4.*ink*(1.-ink);
       float d=clamp(.59+.13*haze+.10*(speck-.5)+.16*edge,.0,.91);
       vec3 ice=mix(vec3(.72,.84,.87),vec3(.97,1.,1.),.22+haze*.35+rim*.38);
@@ -49,20 +58,47 @@ function installMist(world){
   const r=canvas.getBoundingClientRect()
   uv.set((x-r.left)/r.width*2-1,1-(y-r.top)/r.height*2)
   ray.setFromCamera(uv,world.camera)
-  if(!ray.intersectObject(world.shell,false).length)return null
+  const hit=ray.intersectObject(world.shell,false)[0]
+  if(!hit?.uv)return null
   const m=world.camera.projectionMatrix.elements,z=fit()
-  return {x:N*(.5+uv.x*z/m[0]),y:N*(.5-uv.y*z/m[5])}
+  return {u:hit.uv.x*width,v:(1-hit.uv.y)*height,x:N*(.5+uv.x*z/m[0]),y:N*(.5-uv.y*z/m[5])}
  }
  function resetMask(){
+  brush.globalCompositeOperation='source-over';brush.fillStyle='#fff';brush.fillRect(0,0,width,height)
+  brush.globalCompositeOperation='destination-out';brush.lineCap=brush.lineJoin='round'
+  globeMask.needsUpdate=true
   pen.globalCompositeOperation='source-over';pen.fillStyle='#fff';pen.fillRect(0,0,N,N)
   pen.globalCompositeOperation='destination-out';pen.lineCap=pen.lineJoin='round'
   pen.strokeStyle='#000';pen.shadowColor='rgba(0,0,0,.85)';pen.shadowBlur=5
   pen.lineWidth=U.clamp(11*N/Math.max(160,canvas.clientHeight*world.camera.projectionMatrix.elements[5]/(2*fit())),14,36)
   mask.needsUpdate=true;rest=0;last=null
  }
+ // Draw short stretches in latitude bands so letters keep their width across
+ // the curved surface. Duplicate strokes crossing the longitude seam.
+ function glassLine(a,b){
+  let delta=b.u-a.u
+  if(Math.abs(delta)>width/2)delta-=Math.sign(delta)*width
+  const count=Math.max(1,Math.ceil(Math.abs(b.v-a.v)/12))
+  const diameter=pen.lineWidth*width/(Math.PI*N)*Math.sqrt((world.orbit.getDistance()-C1)/(world.orbit.getDistance()+C1))*1.06
+  for(let j=0;j<count;j++){
+   const x=a.u+delta*j/count,y=a.v+(b.v-a.v)*j/count
+   const x2=x+delta/count,y2=y+(b.v-a.v)/count
+   const cosine=Math.max(.025,Math.sin((y+y2)*.5*arc/height))
+   brush.save();brush.scale(1/cosine,1);brush.lineWidth=diameter
+   for(const offset of [0,width,-width]){
+    const margin=diameter/cosine
+    if(Math.max(x,x2)+offset < -margin||Math.min(x,x2)+offset>width+margin)continue
+    brush.beginPath();brush.moveTo((x+offset)*cosine,y)
+    brush.lineTo((x2+offset)*cosine+.01,y2);brush.stroke()
+   }
+   brush.restore()
+  }
+  globeMask.needsUpdate=true
+ }
  function paint(e){
   const pt=coords(e.clientX,e.clientY)
   if(!pt){last=null;return}
+  glassLine(last||pt,pt)
   pen.beginPath();pen.moveTo(last?.x??pt.x,last?.y??pt.y)
   pen.lineTo(pt.x+.01,pt.y);pen.stroke();mask.needsUpdate=true
   last=pt;rest=0
@@ -76,24 +112,42 @@ function installMist(world){
  let pinned=false,dedicated=false,ownsFullscreen=false,framing=null
  // Keep the same projection relative to the short edge across fullscreen changes.
  function frameGlass(){
-  if(!framing||world.photoMode||!dedicated||!canvas.clientHeight)return
+  if(!framing||viewing||world.photoMode||!dedicated||!canvas.clientHeight)return
   const ratio=Math.min(1,canvas.clientWidth/canvas.clientHeight)
   const distance=Math.hypot(C1,framing.radius/ratio)
   const {camera,orbit}=world
   orbit.maxDistance=Math.max(framing.max,distance*1.05)
-  camera.position.copy(framing.position).sub(orbit.target).setLength(distance).add(orbit.target)
+  camera.position.sub(orbit.target).setLength(distance).add(orbit.target)
   orbit.update()
  }
  new ResizeObserver(frameGlass).observe(stage)
  let pending=null
  const label=()=>{
+  const zh=L1==='zh'
+  toggle.textContent=viewing?(zh?'继续写字':'Write'):(zh?'旋转查看':'Rotate')
+  mapping.setAttribute('aria-label',zh?'笔迹位置':'Writing position')
+  mapping.options[0].textContent=zh?'跟随球面':'On glass'
+  mapping.options[1].textContent=zh?'固定正面':'Fixed'
   full.textContent=L1==='zh'?'全屏写字':'Draw'
   clear.textContent=L1==='zh'?'重写':'Clear marks'
   done.textContent=dedicated?(L1==='zh'?'退出全屏':'Exit fullscreen'):(L1==='zh'?'擦净':'Wipe glass')
   if(dedicated){
-   if(document.fullscreenElement===page)note.textContent=L1==='zh'?'在玻璃上写字或画画':'Draw on the glass'
+   if(viewing)note.textContent=zh?'单指旋转 · 双指缩放':'Drag to rotate · Pinch to zoom'
+   else if(document.fullscreenElement===page)note.textContent=L1==='zh'?'在玻璃上写字或画画':'Draw on the glass'
    else pageOnly()
   }
+ }
+ function mode(rotate){
+  viewing=rotate;cancelHold();stroke=null;pending=null;last=null;world.finger=null;rest=0
+  world.orbit.enableRotate=rotate&&rotation
+  canvas.classList.toggle('writing',!rotate)
+  label()
+ }
+ toggle.onclick=()=>{pinned=true;mode(!viewing)}
+ mapping.onchange=()=>{
+  pinned=true;rest=0
+  try{localStorage.setItem(mapKey,mapping.value)}catch{}
+  update();world.render()
  }
  label();full.hidden=false
  document.getElementById('language').addEventListener('click',label)
@@ -159,8 +213,8 @@ function installMist(world){
   dedicated=false
   if(framing){
    world.orbit.maxDistance=framing.max
-   world.camera.position.copy(framing.position)
-   world.framing=framing.auto
+   world.camera.position.sub(world.orbit.target).setLength(framing.position.distanceTo(world.orbit.target)).add(world.orbit.target)
+   world.framing=framing.auto&&world.camera.position.distanceToSquared(framing.position)<1e-8
    framing=null
    world.orbit.update()
   }
@@ -170,14 +224,14 @@ function installMist(world){
   unlockLayout()
   pinned=keep
   if(keep){
-   // Preserve the existing glass texture and resume inline drawing.
+   mode(true)
    rest=0
    done.textContent=L1==='zh'?'擦净':'Wipe glass'
    lockLayout()
    update()
    return
   }
-  active=false;tools.hidden=true
+  active=false;viewing=false;tools.hidden=true
   canvas.classList.remove('writing')
   if(layer)layer.visible=false
  }
@@ -195,14 +249,14 @@ function installMist(world){
    if(!layer)setup()
    rotation=world.orbit.enableRotate
    world.orbit.enableRotate=false
-   resetMask();active=layer.visible=true;stroke=id;start=0;prev=performance.now()
+   resetMask();active=layer.visible=true;start=0;prev=performance.now()
    layer.material.uniforms.origin.value.set(pt.x/N,1-pt.y/N)
   }else{
    rest=0;last=null
   }
-  label()
+  mode(false);stroke=id
   lockLayout()
-  tools.hidden=false;canvas.classList.add('writing')
+  tools.hidden=false
   update()
  }
  function update(){
@@ -214,6 +268,7 @@ function installMist(world){
   if(rest>=7.5){exit();return}
   const u=layer.material.uniforms
   u.zoom.value=fit()
+  u.onGlass.value=mapping.value==='glass'
   u.strength.value=Ud(start/.35)*(1-Ud((rest-5.5)/2))
   u.spread.value=world.snow.reduced?1.5:1.48*Ud(start/1.12)
  }
@@ -221,18 +276,20 @@ function installMist(world){
   contacts.add(e.pointerId);cancelHold()
   if(contacts.size>1){
    world.finger=null
-   if(dedicated&&!world.photoMode){e.stopImmediatePropagation();return}
-   if(!world.photoMode){if(pinned){stroke=null;pending=null;last=null}else exit()}
+   if(active&&!world.photoMode){
+    pinned=true;stroke=null;pending=null;last=null;rest=0
+   }
    return
   }
   if(e.button!==0||world.photoMode||world.companion)return
+  if(active&&viewing)return
   if(active){
    // Off-glass pen downs and re-entry are still part of a stroke.
    // paint() clips at the glass without switching back to camera control.
    rest=0
    world.finger={id:e.pointerId,x:e.clientX,y:e.clientY,following:true}
    stroke=e.pointerId;last=null
-   if(pinned&&!dedicated)pending=e;else paint(e)
+   pending=e
    return
   }
   const hit=world.pick(e.clientX,e.clientY)
@@ -288,7 +345,7 @@ function installMist(world){
  for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,release,true)
  canvas.addEventListener('contextmenu',e=>{if(waiting||active)e.preventDefault()})
  canvas.addEventListener('wheel',e=>{
-  if(!active||world.photoMode)return
+  if(!active||viewing||world.photoMode)return
   e.preventDefault();e.stopImmediatePropagation()
  },{capture:true,passive:false})
  for(const type of ['touchstart','touchmove']){
@@ -298,7 +355,7 @@ function installMist(world){
  }
  window.addEventListener('blur',()=>{contacts.clear();world.finger=null;stroke=null;pending=null;cancelHold()})
  document.getElementById('reset').addEventListener('click',exit)
- clear.onclick=resetMask;done.onclick=()=>dedicated?leaveFullscreen():exit()
+ clear.onclick=()=>{resetMask();mode(false)};done.onclick=()=>dedicated?leaveFullscreen():exit()
  world.mist={update,get active(){return active}}
 }
 if(U1)installMist(U1)

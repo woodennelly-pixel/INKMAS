@@ -11,7 +11,7 @@
   <meta property="og:image" content="https://woodennelly-pixel.github.io/INKMAS/preview.jpg">
   <meta property="og:description" content="转一转水晶球，和小白熊一起看雪。">
   <meta name="twitter:card" content="summary_large_image">
-  <script type="module" crossorigin src="./assets/globe-B9sYQJqe.js?v=fix41"></script>
+  <script type="module" crossorigin src="./assets/globe-B9sYQJqe.js?v=walk51"></script>
   <link rel="stylesheet" crossorigin href="./assets/globe-DCcKenjQ.css">
 <style>
 .lamp-row{display:flex;gap:8px;margin:0 0 8px}
@@ -27,8 +27,18 @@
 #face-panel .dialog-head{margin:0 0 8px}
 #face-panel select{width:60%}
 #face-sliders input{min-width:0;width:auto;flex:1;height:36px;accent-color:#efcf8c;touch-action:pan-y}
+#face-panel #face-sliders label{gap:5px;min-height:36px;margin:0}
+#face-panel #face-sliders span{width:58px;font-size:13px}
+#face-panel .face-undo{padding:0;min-width:36px;min-height:36px;width:36px;height:36px;font-size:19px;background:transparent;border:0;color:#ffdc96}
+#face-sides{display:block;color:#dfd7bc;margin:6px 0}
+#face-follow{accent-color:#efcf8c;width:22px;height:22px}
+@media(max-width:500px) and (orientation:portrait){
+ #face-panel{padding:10px}
+ #face-panel #face-preview{max-height:clamp(96px,calc(95dvh - 698px),21dvh)}
+ #face-panel .face-side{position:sticky;top:-10px;z-index:2;background:#20362c}
+}
 #face-panel output{width:32px;text-align:right;color:#efcf8c}
-#face-panel .adjust{justify-content:space-between;margin-top:8px}
+#face-panel .adjust{justify-content:space-between;margin-top:8px;position:sticky;bottom:-10px;background:#20362c;padding:4px 0;z-index:3}
 #face-status{display:block;margin-top:8px;color:#d9d6be}
 #photo-mood,#mood{min-width:0;max-width:46%}
 @media(max-height:540px) and (orientation:landscape){#face-panel{width:min(740px,96vw)}.face-body{display:grid;grid-template-columns:1fr 1fr;gap:18px}#face-panel label{min-height:34px}}
@@ -88,7 +98,13 @@ body.has-scene{background:var(--wall) center/cover no-repeat}
 #photo-zoom button{min-height:44px;padding:0;font-size:19px;touch-action:manipulation}
 #photo-zoom button:last-child{font:14px system-ui;font-variant-numeric:tabular-nums;color:#ffe4ae}
 #photo-zoom input{width:100%;min-width:0;height:44px;margin:0;accent-color:#ebcd90;touch-action:none}
-#gift-text{box-sizing:border-box;width:100%;background:#31463c;border:1px solid #708375;border-radius:10px;padding:10px;color:#fff5de;font-size:16px}
+#plate-text,#gift-text{box-sizing:border-box;width:100%;background:#31463c;border:1px solid #708375;border-radius:10px;padding:10px;color:#fff5de;font-size:16px}
+#plate-edit{margin:15px 0}
+#plate-edit #plate-text{display:block;height:46px;min-height:46px;margin:0 0 10px;padding:8px 12px;font-size:16px}
+#plate-edit canvas{display:block;width:100%;height:auto;border-radius:5px;margin:8px 0 10px}
+#plate-edit .plate-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#plate-edit small{color:#e2d8bf;font-size:13px}
+#plate-edit button{flex:none;margin:0}
 #gift-text[hidden],#gift-photo-row[hidden]{display:none}
 #gift-help{font-size:13px;color:#cecec1;margin:4px 0 12px}
 #photo-greeting{max-width:62%;min-width:0}
@@ -109,7 +125,11 @@ html.mist-locked,html.mist-locked body{overflow:hidden;overscroll-behavior:none}
  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;
  border-top:1px solid var(--line);padding-top:8px
 }
-.mist-locked #mist-tools button{padding:5px 2px;touch-action:manipulation}
+#mist-tools #mist-map{min-width:0;min-height:44px;padding:0 2px;font-size:13px;color:#ffe6ab;background:#25493e;border:1px solid #9e9167;border-radius:12px}
+.mist-locked #mist-tools{left:6px;right:6px;gap:4px;grid-template-columns:1.22fr 1.48fr .82fr 1.14fr .82fr}
+.mist-locked #mist-tools button{min-width:0;padding:4px 1px;touch-action:manipulation}
+@media(max-width:360px){.mist-locked #mist-tools button,#mist-tools #mist-map{font-size:12px}}
+@media(orientation:landscape) and (max-height:480px){.mist-locked #mist-tools{top:auto;bottom:8px}}
 .mist-locked #mist-tools #camera-open{background:#ead6aa;color:#21372c;border-color:#ead6aa;font-weight:650}
 #canvas{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 #draw-full{color:#ffe4ae;background:#324837;border-color:#a99261}
@@ -129,7 +149,7 @@ html.mist-locked,html.mist-locked body{overflow:hidden;overscroll-behavior:none}
 @media(orientation:landscape) and (max-height:480px){
  .draw-screen #draw-heading{display:none}
  .draw-screen #stage{top:0;height:100svh;width:calc(100% - 116px)}
- .draw-screen #mist-tools{grid-template-columns:1fr;right:10px;left:auto;width:100px;bottom:20%;border:0}
+ .draw-screen #mist-tools{grid-template-columns:1fr;right:10px;left:auto;width:100px;bottom:6px;border:0}
 }
 
 @media(max-width:700px){.playbar :is(#sound,#camera-open,#desk-open){grid-column:span 2}}
@@ -143,6 +163,64 @@ html.desk,html.desk body{overflow:hidden;overscroll-behavior:none}
 #desk-tools [hidden]{display:none}
 #desk-tools button[aria-pressed=true]{color:#ffe4a9;border-color:#b3a075}
 .mist-locked #desk-open{pointer-events:none}
+#pose-panel{padding:14px;width:min(96vw,440px);max-height:95dvh;overscroll-behavior:contain}
+#pose-panel .dialog-head{margin:0 0 6px}
+#pose-panel .dialog-head{display:flex;gap:5px}
+#pose-panel #pose-manage{border-color:#b8a17a;color:#ffdc93}
+#pose-library{width:min(94vw,406px);max-height:92dvh;padding:18px}
+#pose-library .shelf{display:flex;gap:7px;margin:10px 0}
+#pose-library .shelf button{flex:1;min-width:0;padding:6px 2px;font-size:14px}
+#pose-name,#pose-saved{box-sizing:border-box;display:block;width:100%;max-width:none;height:46px;padding:8px 10px;font-size:16px;background:#32483e;color:#fff5de;border:1px solid #708375;border-radius:12px}
+#pose-name::placeholder{color:#ccdbce}
+#pose-library #pose-caption{margin:18px 0 6px;border-top:1px solid #ffffff26;padding-top:14px;min-height:0}
+#pose-message{color:#ffdd98;overflow-wrap:anywhere}
+#pose-help{color:#d4e3d8}
+#pose-delete{color:#ffbcb5}
+@media(max-width:365px){#pose-panel .dialog-head #pose-title{font-size:16px}#pose-panel .dialog-head button{padding:3px;font-size:13px}}
+#pose-title{flex:1;font-size:20px}
+#pose-panel .dialog-head button{min-width:40px;padding:4px 7px;font-size:14px}
+#pose-frozen:not([hidden]){display:block;width:100%;margin:8px 0;color:#ffdf98}
+#pose-preview{touch-action:none;user-select:none;-webkit-touch-callout:none;cursor:grab;display:block;width:100%;max-height:clamp(145px,calc(95dvh - 447px),345px);object-fit:contain;background:radial-gradient(#345b4b,#10241f);border-radius:14px}
+#pose-view{position:sticky;top:-14px;background:#20362c;z-index:1}
+#pose-views,#pose-actions,#pose-options{display:flex;gap:6px;padding:5px 0}
+#pose-views button,#pose-actions button,#pose-options select{flex:1;min-width:0;padding:5px;font-size:14px}
+#pose-views button[aria-pressed=true],#pose-open[aria-pressed=true]{border-color:#f3d497;color:#f3d497;background:#395345}
+#pose-axes>div{display:grid;grid-template-columns:18px 1fr 48px 40px;gap:5px;align-items:center;font-size:15px}
+#pose-axes label{margin:0}
+#pose-axes input{width:100%;min-width:0;accent-color:#f0ce87;height:42px;margin:0}
+#pose-axes output{text-align:right;color:#ffde99}
+#pose-axes button{padding:0;min-width:40px;min-height:40px;border:none;background:none;color:#f4d18a;font-size:20px}
+#pose-panel small{display:block;margin:5px 0;color:#ded9c5}
+@media(max-width:700px){.playbar:has(#pose-open:not([hidden])){grid-template-columns:repeat(12,minmax(0,1fr))}
+.playbar:has(#pose-open:not([hidden])) button{grid-column:span 3}
+.playbar:has(#pose-open:not([hidden])) :is(#camera-open,#desk-open,#sound){grid-column:span 4}}
+@media(orientation:landscape) and (max-height:520px){#pose-view{position:static}}
+#desk-clock{display:none}
+.desk #desk-clock{display:block;position:fixed;z-index:9;top:max(env(safe-area-inset-top),5dvh);left:50%;transform:translateX(-50%);text-align:center;pointer-events:none;text-shadow:0 2px 16px #061911aa;color:#fff3d7;white-space:nowrap}
+#desk-digits{font:500 clamp(44px,min(17vw,9dvh),88px)/1.1 Georgia,serif;font-variant-numeric:tabular-nums;letter-spacing:.025em}
+#desk-date{font-size:14px;letter-spacing:.08em;color:#f1d696}
+#desk-tools:not([hidden]){max-height:70dvh;overflow:auto;overscroll-behavior:contain}
+#desk-tools>.desk-row:not([hidden]){grid-column:1/-1;display:flex;gap:6px}
+#desk-tools .desk-row button{flex:1;white-space:nowrap}
+#desk-tools #desk-check{flex:1.5;opacity:1;color:#ffdfa2}
+#desk-settings:not([hidden]){position:absolute;inset:0;background:#162f26;padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:center;z-index:2}
+#desk-settings label{min-width:0;font-size:14px}
+#desk-settings input{display:block;width:100%;margin-top:6px;border-radius:12px;font-size:18px;padding:9px;background:#304c40;color:ivory;border:1px solid #ffffff40}
+@media(min-aspect-ratio:4/5){.desk #desk-clock{left:4vw;transform:none;top:5dvh}#desk-digits{font-size:min(8vw,9dvh)}#desk-date{font-size:12px;letter-spacing:0}}
+#desk-timer{display:none}
+#desk-panel #desk-edit{flex:1.25}
+#desk-settings label{font-size:13px}
+#desk-tools:has(#desk-settings:not([hidden])){min-height:165px}
+@media(orientation:landscape){
+ .desk #desk-clock{left:max(2vw,env(safe-area-inset-left));top:50%;transform:translateY(-50%);width:24vw;white-space:normal}
+ #desk-digits{font-size:min(7.4vw,12dvh)}
+ #desk-timer{display:block;margin:4dvh auto 0;color:#ffda95}
+ #desk-timer:before{content:'';display:block;height:1px;width:48%;margin:0 auto 3dvh;background:linear-gradient(90deg,transparent,#f2d69b99,transparent)}
+ #desk-countdown{font:500 min(5.6vw,9dvh)/1.18 Georgia,serif;font-variant-numeric:tabular-nums}
+ #desk-status,#desk-date{font-size:clamp(11px,1.6vw,15px);line-height:1.5}
+ #desk-tools:not([hidden]),#desk-tools.awake-capable:not([hidden]){left:auto;right:max(2vw,env(safe-area-inset-right));bottom:50%;transform:translateY(50%);width:min(310px,49vw);max-height:96dvh}
+ #desk-tools button{font-size:clamp(12px,2vw,14px)}
+}
 </style>
 </head>
 <body data-light="night">
@@ -164,7 +242,7 @@ html.desk,html.desk body{overflow:hidden;overscroll-behavior:none}
       <canvas id="canvas" tabindex="0" data-label="canvas"></canvas>
       <div id="fallback" hidden><img src="data:," alt=""><p data-i="fallback">静态预览 · WebGL2 不可用</p><button id="retry" data-i="retry">重试</button></div>
       <div id="draw-heading" hidden><span>❄　INKMAS</span><small id="draw-note" role="status"></small></div>
-      <div id="mist-tools" hidden><button id="mist-clear">重写</button><button id="mist-done">擦净</button></div><div class="camera"><button id="reset" data-label="reset" title="恢复初始视角">⟲</button></div>
+      <div id="mist-tools" hidden><button id="mist-mode">旋转查看</button><select id="mist-map" aria-label="笔迹位置"><option value="glass">跟随球面</option><option value="front">固定正面</option></select><button id="mist-clear">重写</button><button id="mist-done">擦净</button></div><div class="camera"><button id="reset" data-label="reset" title="恢复初始视角">⟲</button></div>
       <div id="surprise" class="winter-note" role="status" hidden></div>
     </div>
   </section>
@@ -177,12 +255,24 @@ html.desk,html.desk body{overflow:hidden;overscroll-behavior:none}
   <section class="playbar" data-label="interact">
     <button id="snow"><span aria-hidden="true">❄</span> <span data-i="snow">扬起雪花</span></button>
     <button id="perform" data-i="actions">角色动作</button>
+    <button id="pose-open" hidden>编辑姿势</button>
     <button id="camera-open" data-i="photo">拍照</button>
     <button id="desk-open">陪伴</button>
     <button id="sound" aria-pressed="false" data-i="soundOn">开启声音</button>
   </section>
 </main>
-<div id="desk-tools" hidden><span id="desk-hint"></span><button id="desk-power"></button><button id="desk-awake" hidden></button><button class="primary" id="desk-exit"></button></div>
+<div id="desk-clock"><div id="desk-digits"></div><div id="desk-date"></div><div id="desk-timer"><div id="desk-countdown"></div><div id="desk-status"></div></div></div>
+<div id="desk-tools" hidden>
+<span id="desk-hint"></span>
+<div class="desk-row"><button id="desk-mode"></button><button id="desk-check"></button><button id="desk-hide"></button></div>
+<div class="desk-row" id="desk-panel" hidden><button class="primary" id="desk-run"></button><button id="desk-reset"></button><button id="desk-edit"></button></div>
+<button id="desk-power"></button><button id="desk-awake" hidden></button><button class="primary" id="desk-exit"></button>
+<form id="desk-settings" hidden>
+<label><span id="desk-focus-label"></span><input type="number" inputmode="numeric" min="1" max="180" required id="desk-focus"></label>
+<label><span id="desk-rest-label"></span><input type="number" inputmode="numeric" min="1" max="180" required id="desk-rest"></label>
+<button type="button" id="desk-cancel"></button><button class="primary" id="desk-confirm"></button>
+</form></div>
+
 <dialog id="backdrop-panel"><div class="dialog-head"><h2>更换背景</h2><button id="backdrop-close">×</button></div>
 <div id="backdrop-grid"></div><input id="wall-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
 <button id="wall-load" class="primary">选择本地图片</button><p role="status" id="backdrop-info"></p></dialog>
@@ -190,6 +280,12 @@ html.desk,html.desk body{overflow:hidden;overscroll-behavior:none}
   <label><span data-i="quality">画质</span><select id="quality"><option value="1" data-i="low">省电</option><option value="1.5" data-i="standard">标准</option><option value="2" data-i="high">高画质</option></select></label>
   <label><span data-i="motion">减少动态效果</span><input id="reduced" type="checkbox"></label>
   <button id="sense" aria-pressed="false" data-i="senseOn">启用摇晃感应</button><p id="sensor-state" role="status"></p>
+  <section id="plate-edit" hidden>
+    <div class="plate-row"><strong id="plate-title">底座刻字</strong><button id="plate-reset" type="button">恢复默认</button></div>
+    <div id="plate-preview" aria-hidden="true"></div>
+    <input id="plate-text" type="text" aria-labelledby="plate-title" aria-describedby="plate-hint" placeholder="WINTER 2026" autocomplete="off" enterkeyhint="done">
+    <div class="plate-row"><small id="plate-hint"></small><small id="plate-count"></small></div>
+  </section>
   <h3 data-i="mixer">声音混音</h3><div id="channels"></div>
   <h3 data-i="interact">球内互动</h3><div class="adjust"><button id="knock" data-i="knock">轻敲玻璃</button><button id="gift" data-i="gift">打开礼盒</button></div>
   <label><span id="gift-title">拆礼物祝福</span><select id="gift-mode"><option value="random">随机祝福</option><option value="custom">自定义</option></select></label>
@@ -204,11 +300,31 @@ html.desk,html.desk body{overflow:hidden;overscroll-behavior:none}
   <div id="photo-frame"></div>
   <div id="photo-zoom"><button>−</button><input type="range" step="any"><button>＋</button><button>1.00×</button></div>
   <div class="adjust" id="photo-moves"><label for="photo-action" data-i="actions">角色动作</label><select id="photo-action"><option value="" data-i="keepAction">保持当前动作</option></select><button id="photo-replay" data-i="replayAction" hidden>重播</button><label><input id="photo-freeze" type="checkbox"> <span data-i="freezeFrame">定格当前帧</span></label></div>
+  <button id="pose-frozen" hidden>微调定格姿势</button>
   <label id="gift-photo-row"><span id="gift-caption">拍照祝福</span><select id="photo-greeting"></select></label>
   <div class="adjust"><select id="ratio" data-label="ratio"><option value="current" data-i="originalRatio"></option><option value="portrait">9:16</option><option value="square">1:1</option></select>
   <label><input id="transparent-photo" type="checkbox"> <span data-i="transparentPhoto">透明背景</span></label>
   <button id="shutter" data-i="shoot">拍摄</button><button id="download" data-i="download" hidden></button><button id="share-photo" data-i="share" hidden></button></div>
   <p id="photo-status" role="status"></p><img id="photo-result" hidden alt="PNG"></dialog>
+<dialog id="pose-library" aria-labelledby="pose-heading">
+ <div class="dialog-head"><h2 id="pose-heading"></h2><button id="pose-library-close">×</button></div>
+ <input id="pose-name" type="text" maxlength="40" autocomplete="off">
+ <div class="shelf"><button id="pose-save" class="primary"></button><button id="pose-export-now"></button></div>
+ <label id="pose-caption" for="pose-saved"></label><select id="pose-saved"></select>
+ <div class="shelf"><button id="pose-load" class="primary"></button><button id="pose-rename"></button><button id="pose-delete"></button></div>
+ <div class="shelf"><button id="pose-import"></button><button id="pose-export"></button></div>
+ <input id="pose-file" type="file" accept=".json,application/json" hidden>
+ <p id="pose-message" role="status"></p><small id="pose-help"></small>
+</dialog>
+<dialog id="pose-panel" aria-labelledby="pose-title">
+ <div class="dialog-head"><h2 id="pose-title">编辑姿势</h2><button id="pose-manage">姿势库</button><button id="pose-undo">撤销</button><button id="pose-redo">重做</button><button id="pose-close" aria-label="取消">×</button></div>
+ <div id="pose-view"><canvas id="pose-preview" width="680" height="610"></canvas>
+ <div id="pose-views"><button>正面</button><button>侧面</button><button>背面</button><button id="pose-focus">特写</button><button id="pose-home">复位</button></div></div>
+ <div id="pose-options"><select id="pose-group"></select><select id="pose-joint"></select></div>
+ <small id="pose-hint"></small><div id="pose-axes"></div>
+ <div id="pose-actions"><button id="pose-one"></button><button id="pose-all"></button><button id="pose-apply" class="primary"></button></div>
+ <small id="pose-note" role="status"></small>
+</dialog>
 <dialog id="action-sheet"><div class="dialog-head"><h2 data-i="actions">角色动作</h2><button id="actions-close" data-label="closeActions">×</button></div>
   <p id="action-state" role="status"></p><div class="adjust" id="action-list"></div>
 </dialog>
