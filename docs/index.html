@@ -11,7 +11,7 @@
   <meta property="og:image" content="https://woodennelly-pixel.github.io/INKMAS/preview.jpg">
   <meta property="og:description" content="转一转水晶球，和小白熊一起看雪。">
   <meta name="twitter:card" content="summary_large_image">
-  <script type="module" crossorigin src="./assets/globe-B9sYQJqe.js?v=meet62"></script>
+  <script type="module" crossorigin src="./assets/globe-B9sYQJqe.js?v=cards65"></script>
   <link rel="stylesheet" crossorigin href="./assets/globe-DCcKenjQ.css">
 <style>
 .front-moves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;margin-top:4px}
@@ -224,11 +224,66 @@ html.desk,html.desk body{overflow:hidden;overscroll-behavior:none}
  #desk-tools:not([hidden]),#desk-tools.awake-capable:not([hidden]){left:auto;right:max(2vw,env(safe-area-inset-right));bottom:50%;transform:translateY(50%);width:min(310px,49vw);max-height:96dvh}
  #desk-tools button{font-size:clamp(12px,2vw,14px)}
 }
+#desk-behavior{grid-column:1/-1;color:#ffdfa2}
+#desk-behavior-panel{box-sizing:border-box;width:min(376px,94vw);max-height:92dvh;padding:18px 20px;overscroll-behavior:contain}
+#desk-behavior-panel #desk-behavior-done{width:auto;padding:0 16px;font-size:16px;min-height:44px}
+#desk-behavior-panel h2{font-size:22px;margin:0}
+#desk-behavior-panel .dialog-head{margin:0 0 6px}
+#desk-behavior-panel label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:66px;margin:0;border-bottom:1px solid #ede1b921}
+#desk-behavior-panel small,#desk-behavior-panel p{display:block;color:#d0dad3;font-size:13px;line-height:1.5;margin:3px 0}
+#desk-behavior-panel input{flex:none;appearance:none;width:46px;height:28px;margin:0;background:#101f1c;border:1px solid #ffffff52;border-radius:18px;cursor:pointer}
+#desk-behavior-panel input:before{content:'';display:block;width:20px;height:20px;margin:3px;background:#e4e9e2;border-radius:50%}
+#desk-behavior-panel input:checked{background:#edce8d}
+#desk-behavior-panel input:checked:before{background:#1a392e;transform:translateX(18px)}
+#desk-rate-title{display:block;margin:16px 0 10px}
+.desk-rates{display:flex;gap:6px}
+.desk-rates button{flex:1;min-height:44px;padding:4px}
+.desk-rates button[aria-pressed=true]{background:#edce8d;color:#18342c;font-weight:bold}
+#desk-behavior-panel #desk-rate-note{color:#f7d997;margin:10px 0}
+@media(orientation:landscape) and (max-height:520px){
+ #desk-behavior-panel{width:min(670px,95vw);padding:12px 16px}
+ #desk-behavior-panel article{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+ #desk-behavior-panel label{min-height:58px}
+}
+#card-open{color:#ffe3a1;border-color:#e4c58175}
+@media(max-width:405px){.mast nav{gap:5px}.mast nav button{padding-inline:9px;min-width:40px}.mast .brand{font-size:18px;letter-spacing:.08em}}
+@media(max-width:340px){.mast .brand .seal{display:none}.mast nav button{padding-inline:6px}}
+.mist-locked #card-open{visibility:hidden}
+#card-edit,#card-stage{box-sizing:border-box;width:min(94vw,410px);max-height:94dvh;padding:18px;border:1px solid #bca5717a;background:#152d25;overscroll-behavior:contain}
+#card-edit h2{font-size:23px;margin:0}
+#card-edit label{display:block;margin:0;min-width:0;font-size:15px;color:#f5e6c9}
+#card-edit :is(input,textarea,select){box-sizing:border-box;display:block;width:100%;font:inherit;font-size:16px;color:ivory;background:#29463c;border:1px solid #adaf9570;border-radius:12px;margin:6px 0 14px;padding:11px}
+#card-edit input{height:46px}#card-edit textarea{resize:vertical;line-height:1.55;min-height:96px}
+#card-edit .card-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#card-edit p,#card-stage p{font-size:14px;color:#d5decf;line-height:1.5;margin:10px 0}
+#card-edit .primary{width:100%}
+#card-stage{width:min(96vw,510px,calc((94dvh - 165px)*.75 + 24px));min-width:min(94vw,305px);padding:11px;border-radius:22px}
+#card-stage:focus{outline:none}
+#card-stage::backdrop{background:#02120fe8}
+#card-art{position:relative;border-radius:13px;overflow:hidden;isolation:isolate}
+#card-paper{width:100%;height:auto;display:block}
+#card-stage #card-unseal{position:absolute;inset:auto 5% 4%;width:90%;height:18%;padding:0;border:none;background:none;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:9px;font-weight:650;color:#ffe4a6;font-size:16px}
+#card-unseal svg{height:62%;flex-shrink:0;filter:drop-shadow(0 3px 10px #070f13a6)}
+#card-stage [hidden]{display:none!important}
+#card-stage .card-tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#card-stage .card-tools button{flex:1 1 auto;font-size:14px;min-height:44px;padding:5px 8px}
+#card-stage #card-status{margin:8px 4px 2px;font-size:13px;overflow-wrap:anywhere;text-align:center}
+#card-link{box-sizing:border-box;width:100%;font-size:16px;min-height:44px;margin-top:9px}
+#card-result{width:100%;margin-top:8px;border-radius:12px}
+@media(prefers-reduced-motion:no-preference){#card-unseal svg{animation:card-float 2.6s ease-in-out infinite}@keyframes card-float{50%{transform:translateY(-5px)}}}
+@media(orientation:landscape) and (max-height:530px){
+ #card-stage[open]{display:grid;grid-template-columns:min(60dvh,52vw) 1fr;gap:12px;align-items:center;width:min(94vw,610px)}
+ #card-art{grid-row:1/4}
+ #card-stage .card-tools{margin:0;align-self:end;display:grid;grid-template-columns:1fr 1fr}
+ #card-stage #card-status{align-self:start;margin:0}
+ #card-stage #card-result{grid-column:1/-1}
+ #card-stage #card-unseal{font-size:13px;gap:3px}
+}
 </style>
 </head>
 <body data-light="night">
 <header class="mast"><div class="brand"><span aria-hidden="true" class="seal">❄</span>INKMAS</div>
-  <nav><button id="language">EN</button><button id="settings" data-i="settings">设置</button></nav>
+  <nav><button id="card-open" aria-haspopup="dialog">贺卡</button><button id="language">EN</button><button id="settings" data-i="settings">设置</button></nav>
 </header>
 <main>
   <section class="exhibit">
@@ -265,10 +320,20 @@ html.desk,html.desk body{overflow:hidden;overscroll-behavior:none}
   </section>
 </main>
 <div id="desk-clock"><div id="desk-digits"></div><div id="desk-date"></div><div id="desk-timer"><div id="desk-countdown"></div><div id="desk-status"></div></div></div>
+<dialog id="desk-behavior-panel" aria-labelledby="desk-behavior-title">
+<div class="dialog-head"><h2 id="desk-behavior-title"></h2><button id="desk-behavior-done" class="primary"></button></div>
+<article><div>
+<label><span><b id="desk-walk-title"></b><small id="desk-walk-hint"></small></span><input id="desk-walk" type="checkbox" role="switch"></label>
+<label><span><b id="desk-motion-title"></b><small id="desk-motion-hint"></small></span><input id="desk-motion" type="checkbox" role="switch"></label>
+<label><span><b id="desk-scene-title"></b><small id="desk-scene-hint"></small></span><input id="desk-scene" type="checkbox" role="switch"></label>
+</div><div><b id="desk-rate-title"></b><div class="desk-rates" role="group" aria-labelledby="desk-rate-title">
+<button id="desk-rate-quiet"></button><button id="desk-rate-normal"></button><button id="desk-rate-lively"></button></div>
+<p id="desk-rate-note" aria-live="polite"></p><p id="desk-behavior-note"></p></div></article></dialog>
 <div id="desk-tools" hidden>
 <span id="desk-hint"></span>
 <div class="desk-row"><button id="desk-mode"></button><button id="desk-check"></button><button id="desk-hide"></button></div>
 <div class="desk-row" id="desk-panel" hidden><button class="primary" id="desk-run"></button><button id="desk-reset"></button><button id="desk-edit"></button></div>
+<button id="desk-behavior" aria-haspopup="dialog"></button>
 <button id="desk-power"></button><button id="desk-awake" hidden></button><button class="primary" id="desk-exit"></button>
 <form id="desk-settings" hidden>
 <label><span id="desk-focus-label"></span><input type="number" inputmode="numeric" min="1" max="180" required id="desk-focus"></label>
@@ -327,6 +392,29 @@ html.desk,html.desk body{overflow:hidden;overscroll-behavior:none}
  <small id="pose-hint"></small><div id="pose-axes"></div>
  <div id="pose-actions"><button id="pose-one"></button><button id="pose-all"></button><button id="pose-apply" class="primary"></button></div>
  <small id="pose-note" role="status"></small>
+</dialog>
+<dialog id="card-edit" aria-labelledby="card-title">
+ <div class="dialog-head"><h2 id="card-title">制作圣诞贺卡</h2><button id="card-cancel" aria-label="关闭">×</button></div>
+ <form id="card-form">
+ <div class="card-pair">
+ <label><span id="card-to-label">收件人</span><input id="card-to" maxlength="12" placeholder="给谁" autocomplete="off"></label>
+ <label><span id="card-from-label">署名</span><input id="card-from" maxlength="12" placeholder="你的名字" autocomplete="off"></label></div>
+ <label><span id="card-message-label">祝福语</span><textarea id="card-message" maxlength="60" rows="3" required>愿你在新的一年里，遇见更多喜欢的人和事。</textarea></label>
+ <div class="card-pair">
+ <label><span id="card-move-label">打开时的动作</span><select id="card-move"></select></label>
+ <label><span id="card-bg-label">贺卡背景</span><select id="card-bg"></select></label></div>
+ <p id="card-help"></p>
+ <button type="submit" class="primary" id="card-preview">预览贺卡</button>
+ </form></dialog>
+<dialog id="card-stage" aria-label="圣诞贺卡">
+ <div id="card-art"><canvas width="1080" height="1440" id="card-paper" role="img"></canvas>
+ <button id="card-unseal"><svg viewBox="0 0 116 104" aria-hidden="true">
+ <g stroke="#ffda89" stroke-width="5" fill="none"><path d="M58 29C2 32 27-17 58 26C88-17 114 32 58 29Z"/></g>
+ <rect x="15" y="35" width="86" height="63" rx="6" fill="#b42d42"/><rect x="15" y="36" width="86" height="18" fill="#741529"/>
+ <rect x="9" y="26" width="98" height="22" rx="4" fill="#e04950"/><rect x="50" y="26" width="16" height="72" fill="#f8c767"/><path d="M51 27h14v21H51Z" fill="#ffe9a6"/>
+ </svg><span id="card-unseal-label">点礼盒打开贺卡</span></button></div>
+ <div class="card-tools"><button id="card-back">返回</button><button id="card-replay">重播</button><button id="card-save">存图片</button><button id="card-copy" class="primary">复制链接</button></div>
+ <p id="card-status" role="status"></p><input id="card-link" aria-label="贺卡链接" readonly hidden><img id="card-result" alt="贺卡" hidden>
 </dialog>
 <dialog id="action-sheet"><div class="dialog-head"><h2 data-i="actions">角色动作</h2><button id="actions-close" data-label="closeActions">×</button></div>
   <p id="action-state" role="status"></p><div class="adjust" id="action-list"></div>

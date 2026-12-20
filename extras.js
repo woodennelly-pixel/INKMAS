@@ -7,7 +7,7 @@ function randomReaction(world){
  selectMove(world,key)
 }
 
-let backdrop=null
+let backdrop=null,cardBackground
 function photoSurface(world){
  return backdrop?'url("'+backdrop.url+'") center / cover no-repeat':world?.photoBackground()||''
 }
@@ -77,6 +77,7 @@ function installBackdrops(){
   }
   return {image,url:image.toDataURL('image/jpeg',.94)}
  }
+ cardBackground=i=>i?art(i).image:null
  function sync(){
   const title=tr('更换背景','Background')
   dialog.querySelector('h2').textContent=el('backdrop-open').querySelector('span').textContent=title
@@ -310,17 +311,18 @@ function stepFireworks(w,dt){
 
 // Advance only during visible animation frames, never catch up after a hidden tab.
 // Give a scheduled visit a clear approach; ordinary walks fill the gaps.
-function planActivity(w){
+function planActivity(w,options){
  const p=w.poses,nav=p?.navigation
  if(!nav||p.stroll||p.manualPose||p.blend||p.queued||p.action!=='idle')return false
  const {offsetX,offsetZ}=nav
  nav.walksBeforeVisit??=Math.random()<.7?0:1
- if(!nav.walksBeforeVisit&&!w.snow.reduced&&!w.starTimer&&!p.egg){
+ const {walk=true,scene=true}=options||{}
+ if(scene&&(!walk||!nav.walksBeforeVisit)&&!w.snow.reduced&&!w.starTimer&&!p.egg){
   nav.azimuth=w.orbit.getAzimuthalAngle()
   const stop=chooseVisitTarget(nav,p.initialX-offsetX,p.initialZ-offsetZ,w.garlandOn)
   if(stop&&planVisit(w,stop))return true
  }
- if(!planStroll(p))return false
+ if(!walk||!planStroll(p))return false
  nav.walksBeforeVisit=Math.max(0,nav.walksBeforeVisit-1)
  return true
 }
@@ -1079,6 +1081,47 @@ if(U1){
   if(!U1.companion)parkRoam(p)
  },true)
 }
+// The desk owns a separate schedule. Explicit invitations always go first.
+const deskRates={quiet:[60,120],normal:[20,45],lively:[8,20]}
+function deskPreferences(raw){
+ const out={rate:Object.hasOwn(deskRates,raw?.rate)?raw.rate:'normal'}
+ for(const key of ['walk','motion','scene'])out[key]=raw?.[key]!==false
+ return out
+}
+function deskInterval(d,random=Math.random){
+ const [low,high]=deskRates[d.behavior.rate]
+ const scale=d.session==='focus'?1.75:d.session==='rest'?.65:1
+ return (low+(high-low)*random())*scale
+}
+function rescheduleDesk(d,session){
+ if(d.session===session)return
+ d.session=session
+ d.remaining=deskInterval(d)
+}
+function deskActivity(w,d){
+ const {walk,motion,scene}=d.behavior
+ const p=w.poses
+ if(!walk&&!motion&&!scene)return
+ const focus=d.session==='focus'
+ if(p.action==='sit'){
+  // Rising is preparation for the next activity, not an extra random action.
+  selectMove(w,'idle')
+  d.remaining=1.15
+  return
+ }
+ if(p.action!=='idle')return
+ const gesture=motion&&(focus||d.afterWalk||(!walk&&!scene))
+ if(!gesture&&(scene||walk)&&planActivity(w,d.behavior)){
+  d.afterWalk=true
+  return
+ }
+ if(!motion)return
+ d.afterWalk=false
+ const choices=(focus?['look','sit']:['look','wave','tilt','nod','sit']).filter(m=>m!==d.last)
+ const move=choices[Math.floor(Math.random()*choices.length)]
+ d.last=move
+ selectMove(w,move)
+}
 function companionStep(w,dt){
  if(w.poses?.pendingFront)return approachFront(w)
  if(w.poses?.pendingGift&&!document.hidden){
@@ -1086,29 +1129,12 @@ function companionStep(w,dt){
   else return approachGreenGift(w)
  }
  if(!w.companion)return roamStep(w,dt)
- const d=w.companion
- if(!d||document.hidden||!w.poses||w.parcel)return
- if(w.poses.stroll)return
+ const d=w.companion,p=w.poses
+ if(document.hidden||!p||w.parcel||p.stroll||p.blend||p.queued||d.editing)return
  d.remaining-=Math.min(.25,dt)
- if(d.remaining>0)return
- const p=w.poses
- if(p.action==='sit'){
-  selectMove(w,'idle')
-  d.remaining=6+Math.random()*6
- }else if(p.action==='idle'){
-  if(!d.afterWalk&&planActivity(w)){
-   d.afterWalk=true;d.remaining=4+Math.random()*5
-   return
-  }
-  d.afterWalk=false
-  if(!d.moves.length)d.moves=['look','wave','tilt','nod','sit','look','sit']
-  const options=d.moves.filter(m=>m!==d.last)
-  const move=options.length?options[Math.floor(Math.random()*options.length)]:d.moves[0]
-  d.moves.splice(d.moves.indexOf(move),1)
-  d.last=move
-  selectMove(w,move)
-  d.remaining=move==='sit'?24+Math.random()*22:Hd[move]+9+Math.random()*13
- }else if(p.repeatWave)selectMove(w,'idle')
+ if(d.remaining>0||!['sit','idle'].includes(p.action))return
+ d.remaining=deskInterval(d)
+ deskActivity(w,d)
 }
 function installCompanion(w){
  const el=id=>document.getElementById(id)
@@ -1153,11 +1179,61 @@ function installCompanion(w){
  const settings=btn('settings'),panel=btn('panel')
  let prefs={}
  try{prefs=JSON.parse(localStorage.getItem('inkmas.desk.v1'))||{}}catch{}
+ const behavior=deskPreferences(prefs.behavior)
+ const behaviorPanel=btn('behavior-panel')
+ function syncBehavior(){
+  const names={quiet:tr('安静','Quiet'),normal:tr('正常','Normal'),lively:tr('活泼','Lively')}
+  const allOff=!behavior.walk&&!behavior.motion&&!behavior.scene
+  btn('behavior').textContent=tr('陪伴行为','Behavior')+' · '+(allOff?tr('仅手动','Manual'):names[behavior.rate])
+  btn('behavior-title').textContent=tr('陪伴行为','Companion behavior')
+  btn('behavior-done').textContent=tr('完成','Done')
+  btn('rate-title').textContent=tr('活跃程度','Activity level')
+  for(const key of Object.keys(names)){
+   const control=btn('rate-'+key)
+   control.textContent=names[key]
+   control.setAttribute('aria-pressed',String(behavior.rate===key))
+   control.disabled=allOff
+  }
+  const [lo,hi]=deskRates[behavior.rate]
+  btn('rate-note').textContent=allOff?tr('只保留手动互动和待机小动作','Manual interactions and idle motion only'):tr('通常每隔 '+lo+'～'+hi+' 秒活动一次','Usually every '+lo+'–'+hi+' seconds')
+  const rows={
+   walk:[tr('自由走动','Free roaming'),tr('在雪地上随意散步','Wander in the snow')],
+   motion:[tr('随机动作','Random poses'),tr('原地挥手、看雪或坐下','Wave, watch snow or sit in place')],
+   scene:[tr('场景互动','Scene visits'),tr('主动走到树旁、礼盒或玻璃前','Walk over to the tree, gifts or glass')]
+  }
+  for(const [key,[name,hint]] of Object.entries(rows)){
+   btn(key).checked=behavior[key]
+   btn(key+'-title').textContent=name
+   btn(key+'-hint').textContent=hint
+  }
+  btn('behavior-note').textContent=volatile?tr('浏览器未允许保存，本次有效','Storage unavailable · session only'):tr('自动保存 · 专注时减少活动，休息时更活跃','Auto-saved · Less active during focus, livelier on breaks')
+ }
+ function changeBehavior(key,value){
+  behavior[key]=value
+  persist()
+  const d=w.companion
+  if(d)d.remaining=deskInterval(d)
+  syncBehavior()
+ }
+ for(const key of ['walk','motion','scene'])btn(key).onchange=e=>changeBehavior(key,e.target.checked)
+ for(const key of Object.keys(deskRates))btn('rate-'+key).onclick=()=>changeBehavior('rate',key)
+ btn('behavior').onclick=()=>{
+  clearTimeout(hideTimer)
+  w.companion.editing=true
+  syncBehavior()
+  behaviorPanel.showModal()
+ }
+ btn('behavior-done').onclick=()=>behaviorPanel.close()
+ behaviorPanel.onclose=()=>{
+  if(!w.companion)return
+  w.companion.editing=false
+  reveal()
+ }
  const valid=n=>Number.isInteger(n)&&n>=1&&n<=180
  const durations=[valid(prefs.focus)?prefs.focus:25,valid(prefs.rest)?prefs.rest:5]
  let last=prefs.last,count=Number.isInteger(prefs.count)?prefs.count:0,volatile=false
  function persist(){
-  try{localStorage.setItem('inkmas.desk.v1',JSON.stringify({focus:durations[0],rest:durations[1],last,count}))}catch{volatile=true}
+  try{localStorage.setItem('inkmas.desk.v1',JSON.stringify({focus:durations[0],rest:durations[1],last,count,behavior}))}catch{volatile=true}
  }
  function day(date){return Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/86400000}
  let phase=0,left=durations[0]*60000,end=0,ticker,notice='',timer=false
@@ -1181,6 +1257,7 @@ function installCompanion(w){
     timer=true;reveal()
    }
   }
+  rescheduleDesk(w.companion,end?(phase?'rest':'focus'):null)
   const sec=Math.ceil(left/1000),mode=phase?tr('休息','Break'):tr('专注','Focus')
   function label(id,value){if(btn(id).textContent!==value)btn(id).textContent=value}
   const wide=landscape.matches
@@ -1237,6 +1314,7 @@ function installCompanion(w){
  let hideTimer,eco=true
  try{eco=localStorage.getItem('inkmas.desk.eco')!=='off'}catch{}
  function labels(){
+  syncBehavior()
   const zh=L1==='zh'
   open.textContent=zh?'陪伴':'Companion'
   power.textContent=zh?'省电 · '+(eco?'开':'关'):'Eco · '+(eco?'On':'Off')
@@ -1252,7 +1330,7 @@ function installCompanion(w){
  function reveal(){
   clearTimeout(hideTimer)
   bar.hidden=false
-  hideTimer=setTimeout(()=>{if(settings.hidden&&(!bar.matches(':focus-within')||!bar.querySelector(':focus-visible')))bar.hidden=true},4200)
+  hideTimer=setTimeout(()=>{if(!behaviorPanel.open&&settings.hidden&&(!bar.matches(':focus-within')||!bar.querySelector(':focus-visible')))bar.hidden=true},4200)
  }
  function applyPower(){
   w.companion.eco=eco
@@ -1269,7 +1347,8 @@ function installCompanion(w){
   const p=w.poses,o=w.orbit
   clearTimeout(w.starTimer);w.starTimer=null
   w.companion={quality:w.pixelCap,position:w.camera.position.clone(),target:o.target.clone(),max:o.maxDistance,
-   auto:w.framing,scroll:scrollY,resting:p?.action==='sit',remaining:5,moves:['look'],reveal,owns:false}
+   auto:w.framing,scroll:scrollY,resting:p?.action==='sit',behavior,session:null,reveal,owns:false}
+  w.companion.remaining=deskInterval(w.companion)
   if(p?.repeatWave&&!w.parcel)selectMove(w,'idle')
   page.classList.add('desk')
   w.framing=true;applyPower();w.reset();draw();ticker=setInterval(draw,500);reveal()
@@ -1279,6 +1358,7 @@ function installCompanion(w){
  function leave(){
   const d=w.companion
   if(!d)return
+  if(behaviorPanel.open)behaviorPanel.close()
   releaseWake(d)
   stopPickup(w)
   if(w.poses?.navigation&&!w.poses.manualPose&&!w.parcel){
@@ -1309,6 +1389,7 @@ function installCompanion(w){
  })
  window.addEventListener('keydown',e=>{
   if(!w.companion)return
+  if(behaviorPanel.open)return
   if(e.key==='Escape'){e.preventDefault();leave()}
   else if(e.key==='Tab'||e.key==='Enter')reveal()
  })

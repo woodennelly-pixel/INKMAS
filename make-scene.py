@@ -12,7 +12,7 @@ for a,b in [
 ('this.snow.step(n,t)','!this.photoFrozen&&this.snow.step(n,t)'),
 ('this.treeTime=Math.max(0,this.treeTime-n),this.windowTime=Math.max(0,this.windowTime-n)','this.photoFrozen||(this.treeTime=Math.max(0,this.treeTime-n),this.windowTime=Math.max(0,this.windowTime-n))'),
 ('let t=!U1||H1;M1(`pick`)','let t=!U1||H1;for(const id of [`pose-open`,`desk-open`,`pine-lamp`,`room-lamp`,`draw-full`,`snow`,`perform`,`gift`,`knock`,`sense`])M1(id)?.toggleAttribute(`disabled`,t);M1(`pick`)'),
-('frame=e=>{let t=this.last?', 'frame=e=>{if(this.companion?.eco&&this.last&&e-this.last<32){this.frameId=requestAnimationFrame(this.frame);return}let t=this.last?'),
+('frame=e=>{let t=this.last?', 'frame=e=>{if((this.cardDraw||this.companion?.eco)&&this.last&&e-this.last<32){this.frameId=requestAnimationFrame(this.frame);return}let t=this.last?'),
 ('this.last=e,this.transition?.(e)','this.last=e,companionStep(this,t),this.photoFrozen&&(this.pausedMs=(this.pausedMs||0)+t*1000),!this.photoFrozen&&this.transition?.(e-(this.pausedMs||0))'),
 ('d.close(),C(`gift`)','d.close(),e?.poses?selectMove(e,`unwrap`):C(`gift`)'),
 ("m=e.beginPhoto()","m=(()=>{const close=e.beginPhoto(),release=photoZoom(e);return ()=>{release();close()}})()"),
@@ -59,6 +59,8 @@ for a,b in [
 ('e.poses.reset(),e.poses.play(t,t===`wave`)','selectMove(e,t,t===`wave`||t===`greet`)'),
 ('e.poses?.play(`look`)','selectMove(e,`look`)'),
 ('e?.poses?.play(`touch`)','selectMove(e,`touch`)'),
+('resize(){let e=this.canvas.clientWidth','resize(){if(this.cardDraw)return;let e=this.canvas.clientWidth'),
+('this.renderer.render(this.scene,this.camera)}photoFrozen','this.renderer.render(this.scene,this.camera),this.cardDraw?.()}photoFrozen'),
 ('render(){!document.hidden&&!this.renderer','render(){syncRenderSize(this);this.mist?.update();!document.hidden&&!this.renderer'),
 ('this.miniature.windowStar.visible','stepFireworks(this,Math.min(t,.18)),stepGarland(this,Math.min(t,.18)),wishStar(this),this.miniature.windowStar.visible'),
 ('Zd(af(`canvas`),(t,n)=>e.pick(t,n),C)','Zd(af(`canvas`),(t,n)=>tapTarget(e,t,n),C)'),
@@ -83,4 +85,4 @@ for a,b in [
  assert src.count(a)==1
  src=src.replace(a,b)
 out=next(Path('docs/assets').glob('*.js'))
-out.write_text(Path('scene-layout.js').read_text()+'\n'+src+'\n'+Path('gift.js').read_text()+'\n'+Path('performance.js').read_text()+'\n'+Path('extras.js').read_text()+'\n'+Path('mist.js').read_text()+'\ninstallMood();\n'+Path('pose-editor.js').read_text()+'\n'+Path('start.js').read_text())
+out.write_text(Path('scene-layout.js').read_text()+'\n'+src+'\n'+Path('gift.js').read_text()+'\n'+Path('performance.js').read_text()+'\n'+Path('extras.js').read_text()+'\n'+Path('mist.js').read_text()+'\ninstallMood();\n'+Path('pose-editor.js').read_text()+'\n'+Path('card.js').read_text()+'\n'+Path('start.js').read_text())

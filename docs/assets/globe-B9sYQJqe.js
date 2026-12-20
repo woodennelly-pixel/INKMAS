@@ -5295,7 +5295,7 @@ void main() {
         float a=min(.84,edge*.77+left*.23+right*.34+cap*.22);
         gl_FragColor=vec4(vec3(.78,.88,.87),a);
         #include <colorspace_fragment>
-      }`}),t=new ei(new Oo(C1,100,64,0,Math.PI*2,0,Math.acos(-1.27/C1)),e);return t.position.y=1.27,t.renderOrder=10,t}var E1=class{canvas;renderer;scene=new Pn;camera=new Bs(35,1,.025,70);orbit;miniature=b1();placement=new En;snow=new x1;poses;onSettled;onActionChange;hemi=new Os;sun=new qs;warm=new Ws(`#ffa651`,1,2);current;light=`night`;transition;frameId=0;last=0;treeTime=0;windowTime=0;shell=T1();ray=new hc;pixelCap=1.5;aspect=0;framing=!0;constructor(e){this.canvas=e,this.renderer=new zd({canvas:e,antialias:!0,alpha:!0,powerPreference:`high-performance`}),this.renderer.setClearColor(0,0),this.renderer.outputColorSpace=Be,this.renderer.toneMapping=0,this.warm.position.set(.52,.6,.11),this.scene.add(this.miniature.group,this.shell,this.placement,this.hemi,this.sun,this.warm,this.snow.points),this.orbit=new yf(this.camera,e),this.orbit.enablePan=!1,this.orbit.minPolarAngle=U.degToRad(25),this.orbit.maxPolarAngle=U.degToRad(85),this.orbit.minDistance=C1*2.2,this.orbit.zoomSpeed=.77,this.orbit.addEventListener(`start`,()=>{this.framing=!1}),this.orbit.addEventListener(`change`,()=>this.render()),new ResizeObserver(()=>this.resize()).observe(e),this.resize(),this.setLight(`night`,!0),document.addEventListener(`visibilitychange`,()=>this.lifecycle()),e.addEventListener(`webglcontextlost`,()=>this.lifecycle()),e.addEventListener(`webglcontextrestored`,()=>this.lifecycle()),this.lifecycle()}lifecycle(){cancelAnimationFrame(this.frameId),this.last=0,document.hidden||this.renderer.getContext().isContextLost()?(!this.photoFrozen&&!this.poses?.manualPose&&this.poses?.action!==`sit`&&this.poses?.reset(),this.onActionChange?.()):this.frameId=requestAnimationFrame(this.frame)}frame=e=>{if(this.companion?.eco&&this.last&&e-this.last<32){this.frameId=requestAnimationFrame(this.frame);return}let t=this.last?(e-this.last)/1e3:0,n=Math.min(.05,t);this.last=e,companionStep(this,t),this.photoFrozen&&(this.pausedMs=(this.pausedMs||0)+t*1000),!this.photoFrozen&&this.transition?.(e-(this.pausedMs||0))&&(this.transition=void 0),!this.photoFrozen&&this.snow.step(n,t)&&this.onSettled?.();let r=this.poses?.action;this.photoFrozen||stepJointPose(this.poses,n)||giftStep(this,n)||this.poses?.step(n,this.snow.reduced),this.poses&&(this.miniature.avatarShadow.position.x=this.placement.position.x,this.miniature.avatarShadow.position.z=this.placement.position.z),r!==this.poses?.action&&this.onActionChange?.(),this.photoFrozen||(this.treeTime=Math.max(0,this.treeTime-n),this.windowTime=Math.max(0,this.windowTime-n)),this.miniature.treeGold.emissiveIntensity=this.snow.reduced?0:Math.sin(Math.PI*this.treeTime/2)*1.1,stepFireworks(this,Math.min(t,.18)),stepGarland(this,Math.min(t,.18)),wishStar(this),this.miniature.windowStar.visible=this.windowTime>0,this.render(),this.frameId=requestAnimationFrame(this.frame)};reduce(e){this.snow.reduced=e,this.snow.applyBudget()}twinkle(){this.treeTime=2,this.miniature.treeGold.emissive.set(`#ffd381`)}lightWindow(){this.windowTime=2.5}pick(e,t){if(frontPalmHit(this,e,t))return `frontPalm`;if(snowSeatHit(this,e,t))return `snowWake`;if(greenGiftHit(this,e,t))return `greenGift`;if(this.companion)return `desk`;let side=handHit(this,e,t);if(side)return side;if(starHit(this,e,t))return`treeStar`;let n=this.canvas.getBoundingClientRect();if(this.ray.setFromCamera(new W((e-n.x)/n.width*2-1,1-(t-n.y)/n.height*2),this.camera),!this.ray.intersectObject(this.shell,!1).length)return null;let r=this.ray.intersectObjects([this.miniature.group,this.placement],!0).find(e=>e.object.visible);if(r){let e=r.object;for(;e;){if(e===this.miniature.aura)return`pine`;if(e===this.miniature.fir)return`pine`;if(e===this.miniature.giftMeshes)return`gift`;if(e===this.miniature.cabin)return`cabin`;if(e===this.placement)return`avatar`;e=e.parent}}return nearPine(this,r)?`pine`:`glass`}render(){syncRenderSize(this);this.mist?.update();!document.hidden&&!this.renderer.getContext().isContextLost()&&this.renderer.render(this.scene,this.camera)}photoFrozen=!1;photoMode=!1;beginPhoto(){let e=this.camera.position.clone(),t=this.orbit.target.clone(),n=this.framing;return this.photoMode=!0,this.framing=!1,()=>{this.photoFrozen=!1,this.photoMode=!1,this.resize(),this.camera.position.copy(e),this.orbit.target.copy(t),this.orbit.update(),this.framing=n,this.render()}}capture(e,t,n=!1){if(this.renderer.getContext().isContextLost())throw Error(`context`);let r=this.renderer.getSize(new W),i=this.renderer.getPixelRatio(),a=this.camera.aspect,o=this.snow.points.material.uniforms.pixelScale,s=o.value,c=document.createElement(`canvas`);c.width=e,c.height=t;try{this.renderer.setPixelRatio(1),this.renderer.setSize(e,t,!1),this.camera.aspect=e/t,this.camera.updateProjectionMatrix(),o.value=t*1.58,this.render();let r=c.getContext(`2d`);if(!r||this.renderer.getContext().isContextLost())throw Error(`capture`);n||drawBackground(this,r,e,t),r.drawImage(this.canvas,0,0)}finally{this.renderer.setPixelRatio(i),this.renderer.setSize(r.x,r.y,!1),this.camera.aspect=a,this.camera.updateProjectionMatrix(),o.value=s,this.render()}return new Promise((e,t)=>c.toBlob(n=>n?e(n):t(Error(`PNG`)),`image/png`))}photoBackground(){return{night:`#203b32`,golden:`#976f61`,morning:`#9cbac5`}[this.light]}resize(){let e=this.canvas.clientWidth,t=this.canvas.clientHeight;e&&t&&(this.renderer.setPixelRatio(Math.min(devicePixelRatio,this.pixelCap)),this.renderer.setSize(e,t,!1),this.snow.points.material.uniforms.pixelScale.value=this.canvas.height*1.58,this.camera.aspect=e/t,this.camera.updateProjectionMatrix(),this.framing&&this.aspect!==this.camera.aspect&&this.reset(),this.aspect=this.camera.aspect,this.render())}quality(e){this.pixelCap=e,this.snow.quality(e),this.resize()}reset(){this.framing=!0;let e=Math.atan(Math.tan(U.degToRad(17.5))*Math.min(1,this.camera.aspect)),t=C1/Math.sin(e)*1.16;this.orbit.maxDistance=Math.max(C1*7,t*1.25),this.orbit.target.copy(w1),this.camera.position.setFromSpherical(new vc(t,1.39,.1)).add(w1),this.orbit.update()}move(e,t=1,n=0){this.framing=!1;let r=new vc().setFromVector3(this.camera.position.clone().sub(w1));r.theta+=e*Math.PI/180,r.phi=U.clamp(r.phi+n*Math.PI/180,this.orbit.minPolarAngle,this.orbit.maxPolarAngle),r.radius=U.clamp(r.radius*t,this.orbit.minDistance,this.orbit.maxDistance),this.camera.position.setFromSpherical(r).add(w1),this.orbit.update()}set(e,t){e.scene.updateMatrixWorld(!0);let n=new Yn().setFromObject(e.scene,!0),r=n.getSize(new K);if(n.isEmpty()||!Number.isFinite(r.length())||r.y<1e-4)throw Error(`bounds`);let i=Math.min(1.4/r.y,1.55/r.x,1/r.z),a=n.getCenter(new K);this.clear(),this.placement.scale.setScalar(i),this.placement.position.set(this.miniature.layout.spawn.x-a.x*i,this.miniature.layout.spawn.y-n.min.y*i,this.miniature.layout.spawn.z-a.z*i),this.placement.add(e.scene),this.placement.updateMatrixWorld(!0),this.current=e,this.poses=new qd(e,this.placement,t,!0),bindSceneFloor(this.poses,this.miniature.layout),this.poses.joints=poseRig(this.poses),this.refreshPoseEditor?.(),this.poses.startSeated(this.snow.reduced),this.miniature.avatarShadow.visible=!0,this.render()}clear(){endStroll(this.poses);finishWish(this,false);cancelGift(this);clearGiftFade(this);this.poses?.reset(),this.poses=void 0,this.refreshPoseEditor?.(),this.current&&o1(this.current),this.current=void 0,this.miniature.avatarShadow.visible=!1,this.render()}setLight(e,t){this.transition=void 0,this.light=e;let n=sceneLight(this,e),r=this.hemi.color.clone(),i=this.hemi.groundColor.clone(),a=this.sun.color.clone(),o=new Y(n.sky),s=new Y(n.ground),c=new Y(n.sun),l=this.sun.intensity,u=this.hemi.intensity,power=this.lampPower??n.power,d=this.miniature.window.emissiveIntensity,f=this.sun.position.clone(),p=new K(n.x,n.y,3),m=performance.now()-(this.pausedMs||0),h=e=>{let h=t?1:Math.min(1,(e-m)/950),g=h*h*(3-2*h);this.hemi.color.lerpColors(r,o,g),this.hemi.groundColor.lerpColors(i,s,g),this.sun.color.lerpColors(a,c,g),this.sun.position.lerpVectors(f,p,g),this.hemi.intensity=U.lerp(u,n.ambient,g),this.sun.intensity=U.lerp(l,n.intensity,g);let _=U.lerp(d,n.glow,g);this.lampPower=U.lerp(power,n.power,g);return this.miniature.window.emissiveIntensity=_,this.miniature.window.color.setRGB(.09+.91*this.lampPower,.07+.57*this.lampPower,.05+.2*this.lampPower),this.warm.intensity=_*.75,h>=1};h(m)||(this.transition=h),this.render()}stats(){let e=this.renderer.info;return{triangles:e.render.triangles,calls:e.render.calls,dpr:this.renderer.getPixelRatio(),camera:this.camera.position.toArray(),target:this.orbit.target.toArray()}}},D1=class extends Error{key;constructor(e){super(e),this.key=e}};function O1(e){if(!e)throw new D1(`invalid`)}function k1(e,t){let n=new DataView(e.buffer,e.byteOffset,e.byteLength);if(t===`image/png`)return O1(e.length>=33&&n.getUint32(0)===0x89504e47&&n.getUint32(4)===0xd0a1a0a&&n.getUint32(12)===0x49484452),[n.getUint32(16),n.getUint32(20)];O1(t===`image/jpeg`&&n.getUint16(0)===65496);for(let t=2;t+4<e.length;){for(O1(e[t++]===255);e[t]===255;)t++;let r=e[t++],i=n.getUint16(t);if(O1(i>=2&&t+i<=e.length&&r!==218),[192,193,194].includes(r))return[n.getUint16(t+5),n.getUint16(t+3)];t+=i}throw new D1(`invalid`)}function A1(e){if(e.byteLength>26214400)throw new D1(`large`);let t=new DataView(e);O1(e.byteLength>=32&&t.getUint32(0)===0x676c5446&&t.getUint32(4,!0)===2&&t.getUint32(8,!0)===e.byteLength);let n=t.getUint32(12,!0),r=20+n;O1(n>0&&n<=2**21&&n%4==0&&t.getUint32(16)===0x4a534f4e&&r+8<=e.byteLength);let i=r+8;O1(t.getUint32(r+4)===0x42494e00&&t.getUint32(r,!0)===e.byteLength-i);let a=JSON.parse(new TextDecoder(`utf-8`,{fatal:!0}).decode(new Uint8Array(e,20,n)));if(a.asset?.version!==`2.0`||a.extensions?.VRMC_vrm?.specVersion!==`1.0`)throw new D1(`format`);let o=[a];for(;o.length;){let e=o.pop();if(e&&typeof e==`object`){if(Object.hasOwn(e,`uri`))throw new D1(`external`);for(let t of Object.values(e))typeof t==`object`&&o.push(t)}}let s=a.buffers;O1(s?.length===1&&Number.isSafeInteger(s[0].byteLength)&&s[0].byteLength>0&&e.byteLength-i-s[0].byteLength>=0&&e.byteLength-i-s[0].byteLength<=3);let c=a.bufferViews;O1(Array.isArray(c)&&c.length<=8192);for(let e of c){let t=e.byteOffset??0;O1(e.buffer===0&&Number.isSafeInteger(t)&&t>=0&&Number.isSafeInteger(e.byteLength)&&e.byteLength>0&&t+e.byteLength<=s[0].byteLength)}O1(a.nodes?.length<=2048&&a.meshes?.length<=512&&(a.materials?.length??0)<=512&&(a.images?.length??0)<=128);let l=0,u=0;for(let e of a.accessors??[])O1(Number.isSafeInteger(e.count)&&e.count>0),u+=e.count;if(u>4e6)throw new D1(`large`);for(let t of a.images??[]){let n=c[t.bufferView];O1(n);let[r,a]=k1(new Uint8Array(e,i+(n.byteOffset??0),n.byteLength),t.mimeType);if(O1(r&&a),l+=r*a,Math.max(r,a)>4096||l>32e6)throw new D1(`large`)}return{nodes:a.nodes.length,meshes:a.meshes.length,materials:a.materials?.length??0,images:a.images?.length??0,bones:Object.keys(a.extensions.VRMC_vrm.humanoid.humanBones).length}}var j1={zh:{...rf.zh,...Jd.zh,...Xd.zh,collection:`A Little Christmas`,first:`玻璃球里的`,second:`冬日来信`,hint:`点胸口，角色会走近观察、挥手问好，再等你击掌。点发光的手掌回应。平时点手拆礼物。点绿盒捧起，双击星星放烟花。长按写字，拖动旋转，双指缩放。`,import:`导入我的角色`,replace:`更换角色`,settings:`设置`,reset:`恢复初始视角`,light:`场景光照`,night:`平安夜`,golden:`冬日黄昏`,morning:`雪日清晨`,close:`关闭设置`,low:`省电`,standard:`标准`,high:`高画质`,quality:`画质`,motion:`减少动态效果`,camera:`观察角度`,left:`左转`,right:`右转`,in:`拉近`,out:`拉远`,avatar:`本地角色`,privacy:`角色默认只在本次会话使用。可选择保存在此设备。`,remove:`移除角色`,record:`渲染记录`,canvas:`水晶球，方向键环绕和俯仰，加减键缩放，Home 复位`,fallback:`静态预览 · WebGL2 暂不可用`,retry:`重试`,ready:`已载入`,loading:`正在读取本地模型…`,cancel:`取消导入`,large:`文件或解码资源超出上限。`,invalid:`无法读取此模型，请重新选择有效的 VRM。`,format:`请选择自包含的 VRM 1.0 文件。`,external:`该文件含外部资源引用，已停止导入。`,file:`文件`,time:`首次绘制`,calls:`场景三角形 / 绘制调用`,lost:`图形上下文中断，请等待恢复或重试。`},en:{...rf.en,...Jd.en,...Xd.en,collection:`A Little Christmas`,first:`A winter`,second:`letter`,hint:`Tap the chest to come closer, wave hello and offer a high five. Tap the glowing palm to respond. Tap the green gift to pick it up. Hold glass to draw. Drag to orbit, pinch to zoom. Double-tap the star for fireworks.`,import:`Import my avatar`,replace:`Change avatar`,settings:`Settings`,reset:`Reset view`,light:`Scene lighting`,night:`Silent Night`,golden:`Golden Hour`,morning:`Snowy Morning`,close:`Close settings`,low:`Battery saver`,standard:`Standard`,high:`High`,quality:`Quality`,motion:`Reduce motion`,camera:`Camera views`,left:`Turn left`,right:`Turn right`,in:`Zoom in`,out:`Zoom out`,avatar:`Local avatar`,privacy:`Your avatar stays in this session unless you save it on this device.`,remove:`Remove avatar`,record:`Render details`,canvas:`Snow globe. Arrow keys orbit and tilt, plus and minus zoom, Home resets the view.`,fallback:`Static preview · WebGL2 unavailable`,retry:`Retry`,ready:`Loaded`,loading:`Reading local avatar…`,cancel:`Cancel import`,large:`File or decoding budget exceeded.`,invalid:`Unable to read this avatar. Choose a valid VRM.`,format:`Choose a self-contained VRM 1.0 file.`,external:`External resources detected. Import stopped.`,file:`File`,time:`First draw`,calls:`Scene triangles / draw calls`,lost:`Graphics context interrupted. Wait for recovery or retry.`}},M1=e=>document.getElementById(e);function N1(e){try{return localStorage.getItem(`snowglobe.`+e)}catch{return null}}function P1(e,t){try{localStorage.setItem(`snowglobe.`+e,t)}catch{}}var F1=matchMedia(`(prefers-reduced-motion: reduce)`),I1=N1(`locale`),L1=I1===`zh`||I1===`en`?I1:`zh`,R1=N1(`motion`)===null?F1.matches:N1(`motion`)===`true`,z1=`night`,B1=null,V1=0,H1=!1,U1,W1,G1=M1(`canvas`),K1=M1(`drawer`),q1=M1(`quality`),J1=M1(`reduced`);q1.value=[`1`,`1.5`,`2`].includes(N1(`quality`)??``)?N1(`quality`):`1.5`;function Y1(){if(!U1)return;let e=j1[L1],t=U1.stats(),n=M1(`metrics`);n.replaceChildren();let r=[[e.calls,t.triangles+` / `+t.calls],[`DPR`,String(t.dpr)]];W1&&r.unshift([e.file,W1.file],[`SHA-256`,W1.hash],[e.time,W1.ms+` ms`]);for(let[e,t]of r){let r=document.createElement(`dt`),i=document.createElement(`dd`);r.textContent=e,i.textContent=t,n.append(r,i)}n.dataset.camera=JSON.stringify(t)}function X1(){let e=j1[L1];document.documentElement.lang=L1===`zh`?`zh-CN`:`en`;for(let t of document.querySelectorAll(`[data-i]`))t.textContent=e[t.dataset.i];for(let t of document.querySelectorAll(`[data-label]`)){let n=e[t.dataset.label];t.setAttribute(`aria-label`,n),t.title=n}M1(`pick`).querySelector(`span`).textContent=e[W1?`replace`:`import`],M1(`language`).textContent=L1===`zh`?`EN`:`中文`,M1(`language`).setAttribute(`aria-label`,L1===`zh`?`English`:`简体中文`),M1(`status`).toggleAttribute(`data-ready`,!H1&&B1===`ready`),M1(`status`).textContent=H1?e.lost:B1?e[B1]:``,M1(`cancel`).hidden=B1!==`loading`,M1(`remove`).hidden=!W1;let t=!U1||H1;for(const id of [`pose-open`,`desk-open`,`pine-lamp`,`room-lamp`,`draw-full`,`snow`,`perform`,`gift`,`knock`,`sense`])M1(id)?.toggleAttribute(`disabled`,t);M1(`pick`).toggleAttribute(`disabled`,t),M1(`reset`).toggleAttribute(`disabled`,t),M1(`fallback`).hidden=!t,t&&(M1(`fallback`).querySelector(`img`).src=`./assets/fallback/empty-globe.png`);for(let e of document.querySelectorAll(`[data-mode]`))e.disabled=t,e.setAttribute(`aria-pressed`,String(e.dataset.mode===z1));document.body.dataset.light=z1,document.body.classList.toggle(`reduce`,R1),Z1.refresh(),Q1.paint(),M1(`camera-open`).toggleAttribute(`disabled`,t),J1.checked=R1,Y1()}try{U1=new E1(G1),U1.quality(Number(q1.value))}catch(e){console.error(`WebGL initialization failed`,e)}var Z1=cf(U1,()=>L1);Yd(U1,()=>L1);var Q1={paint(){},boot(){}};j1.zh.privacy=`非官方个人作品。请导入你有权使用的 VRM。角色只在本机读取，刷新后需重新选择。`,j1.en.privacy=`Unofficial personal project. Import a VRM you have permission to use. Your avatar stays on this device for this session.`,U1?.reduce(R1),U1?.orbit.addEventListener(`end`,Y1),M1(`language`).onclick=()=>{L1=L1===`zh`?`en`:`zh`,P1(`locale`,L1),X1()},M1(`settings`).onclick=()=>{Y1(),K1.showModal()},M1(`close`).onclick=()=>K1.close(),K1.addEventListener(`click`,e=>{e.target===K1&&(e.offsetX<0||e.offsetX>=K1.clientWidth||e.offsetY<0||e.offsetY>=K1.clientHeight)&&K1.close()}),q1.onchange=()=>{P1(`quality`,q1.value),U1?.quality(Number(q1.value)),Y1()},J1.onchange=()=>{R1=J1.checked,P1(`motion`,String(R1)),U1?.reduce(R1),U1?.setLight(z1,!0),X1()},F1.onchange=()=>{N1(`motion`)===null&&(R1=F1.matches,U1?.reduce(R1),U1?.setLight(z1,!0),X1())};for(let e of document.querySelectorAll(`[data-mode]`))e.onclick=()=>{z1=e.dataset.mode,Z1.changeLight(z1===`night`),U1?.setLight(z1,R1),X1()};var $1={left:[-45,1,0],right:[45,1,0],in:[0,.84,0],out:[0,1/.84,0],up:[0,1,-10],down:[0,1,10]};function e0(e){U1?.move(...$1[e]),Y1()}for(let e of document.querySelectorAll(`[data-act]`))e.onclick=()=>e0(e.dataset.act);M1(`reset`).onclick=()=>{U1?.reset(),Y1()},G1.onkeydown=e=>{let t={ArrowLeft:`left`,ArrowRight:`right`,ArrowUp:`up`,ArrowDown:`down`,"+":`in`,"=":`in`,"-":`out`};e.key===`Home`?(e.preventDefault(),U1?.reset(),Y1()):t[e.key]&&(e.preventDefault(),e0(t[e.key]))},M1(`retry`).onclick=()=>location.reload(),G1.addEventListener(`webglcontextlost`,e=>{e.preventDefault(),++V1,H1=!0,B1=W1?`ready`:null,X1()}),G1.addEventListener(`webglcontextrestored`,()=>{H1=!1,U1?.render(),X1()});var t0=M1(`file`);M1(`pick`).onclick=()=>t0.click(),M1(`cancel`).onclick=()=>{++V1,B1=W1?`ready`:null,X1()},M1(`remove`).onclick=()=>{++V1,U1?.clear(),W1=void 0,B1=null,X1()},t0.onchange=async()=>{let e=t0.files?.[0];t0.value=``,e&&await n0(e)};async function n0(e){if(!e||!U1||H1)return;let t=++V1,n=performance.now();B1=`loading`,X1();let r;try{if(e.size>26214400)throw new D1(`large`);let i=await e.arrayBuffer();if(t!==V1)return;A1(i);let a=await crypto.subtle.digest(`SHA-256`,i);if(t!==V1||(r=await a1(i),t!==V1))return;let o=Array.from(new Uint8Array(a),e=>e.toString(16).padStart(2,`0`)).join(``);loadFaces(o),U1.set(r,o),r=void 0,W1={file:e.name,hash:o,ms:Math.round(performance.now()-n)},B1=`ready`}catch(e){t===V1&&(B1=e instanceof D1?e.key:`invalid`)}finally{r&&o1(r),t===V1&&X1()}}X1(),Q1.boot();
+      }`}),t=new ei(new Oo(C1,100,64,0,Math.PI*2,0,Math.acos(-1.27/C1)),e);return t.position.y=1.27,t.renderOrder=10,t}var E1=class{canvas;renderer;scene=new Pn;camera=new Bs(35,1,.025,70);orbit;miniature=b1();placement=new En;snow=new x1;poses;onSettled;onActionChange;hemi=new Os;sun=new qs;warm=new Ws(`#ffa651`,1,2);current;light=`night`;transition;frameId=0;last=0;treeTime=0;windowTime=0;shell=T1();ray=new hc;pixelCap=1.5;aspect=0;framing=!0;constructor(e){this.canvas=e,this.renderer=new zd({canvas:e,antialias:!0,alpha:!0,powerPreference:`high-performance`}),this.renderer.setClearColor(0,0),this.renderer.outputColorSpace=Be,this.renderer.toneMapping=0,this.warm.position.set(.52,.6,.11),this.scene.add(this.miniature.group,this.shell,this.placement,this.hemi,this.sun,this.warm,this.snow.points),this.orbit=new yf(this.camera,e),this.orbit.enablePan=!1,this.orbit.minPolarAngle=U.degToRad(25),this.orbit.maxPolarAngle=U.degToRad(85),this.orbit.minDistance=C1*2.2,this.orbit.zoomSpeed=.77,this.orbit.addEventListener(`start`,()=>{this.framing=!1}),this.orbit.addEventListener(`change`,()=>this.render()),new ResizeObserver(()=>this.resize()).observe(e),this.resize(),this.setLight(`night`,!0),document.addEventListener(`visibilitychange`,()=>this.lifecycle()),e.addEventListener(`webglcontextlost`,()=>this.lifecycle()),e.addEventListener(`webglcontextrestored`,()=>this.lifecycle()),this.lifecycle()}lifecycle(){cancelAnimationFrame(this.frameId),this.last=0,document.hidden||this.renderer.getContext().isContextLost()?(!this.photoFrozen&&!this.poses?.manualPose&&this.poses?.action!==`sit`&&this.poses?.reset(),this.onActionChange?.()):this.frameId=requestAnimationFrame(this.frame)}frame=e=>{if((this.cardDraw||this.companion?.eco)&&this.last&&e-this.last<32){this.frameId=requestAnimationFrame(this.frame);return}let t=this.last?(e-this.last)/1e3:0,n=Math.min(.05,t);this.last=e,companionStep(this,t),this.photoFrozen&&(this.pausedMs=(this.pausedMs||0)+t*1000),!this.photoFrozen&&this.transition?.(e-(this.pausedMs||0))&&(this.transition=void 0),!this.photoFrozen&&this.snow.step(n,t)&&this.onSettled?.();let r=this.poses?.action;this.photoFrozen||stepJointPose(this.poses,n)||giftStep(this,n)||this.poses?.step(n,this.snow.reduced),this.poses&&(this.miniature.avatarShadow.position.x=this.placement.position.x,this.miniature.avatarShadow.position.z=this.placement.position.z),r!==this.poses?.action&&this.onActionChange?.(),this.photoFrozen||(this.treeTime=Math.max(0,this.treeTime-n),this.windowTime=Math.max(0,this.windowTime-n)),this.miniature.treeGold.emissiveIntensity=this.snow.reduced?0:Math.sin(Math.PI*this.treeTime/2)*1.1,stepFireworks(this,Math.min(t,.18)),stepGarland(this,Math.min(t,.18)),wishStar(this),this.miniature.windowStar.visible=this.windowTime>0,this.render(),this.frameId=requestAnimationFrame(this.frame)};reduce(e){this.snow.reduced=e,this.snow.applyBudget()}twinkle(){this.treeTime=2,this.miniature.treeGold.emissive.set(`#ffd381`)}lightWindow(){this.windowTime=2.5}pick(e,t){if(frontPalmHit(this,e,t))return `frontPalm`;if(snowSeatHit(this,e,t))return `snowWake`;if(greenGiftHit(this,e,t))return `greenGift`;if(this.companion)return `desk`;let side=handHit(this,e,t);if(side)return side;if(starHit(this,e,t))return`treeStar`;let n=this.canvas.getBoundingClientRect();if(this.ray.setFromCamera(new W((e-n.x)/n.width*2-1,1-(t-n.y)/n.height*2),this.camera),!this.ray.intersectObject(this.shell,!1).length)return null;let r=this.ray.intersectObjects([this.miniature.group,this.placement],!0).find(e=>e.object.visible);if(r){let e=r.object;for(;e;){if(e===this.miniature.aura)return`pine`;if(e===this.miniature.fir)return`pine`;if(e===this.miniature.giftMeshes)return`gift`;if(e===this.miniature.cabin)return`cabin`;if(e===this.placement)return`avatar`;e=e.parent}}return nearPine(this,r)?`pine`:`glass`}render(){syncRenderSize(this);this.mist?.update();!document.hidden&&!this.renderer.getContext().isContextLost()&&this.renderer.render(this.scene,this.camera),this.cardDraw?.()}photoFrozen=!1;photoMode=!1;beginPhoto(){let e=this.camera.position.clone(),t=this.orbit.target.clone(),n=this.framing;return this.photoMode=!0,this.framing=!1,()=>{this.photoFrozen=!1,this.photoMode=!1,this.resize(),this.camera.position.copy(e),this.orbit.target.copy(t),this.orbit.update(),this.framing=n,this.render()}}capture(e,t,n=!1){if(this.renderer.getContext().isContextLost())throw Error(`context`);let r=this.renderer.getSize(new W),i=this.renderer.getPixelRatio(),a=this.camera.aspect,o=this.snow.points.material.uniforms.pixelScale,s=o.value,c=document.createElement(`canvas`);c.width=e,c.height=t;try{this.renderer.setPixelRatio(1),this.renderer.setSize(e,t,!1),this.camera.aspect=e/t,this.camera.updateProjectionMatrix(),o.value=t*1.58,this.render();let r=c.getContext(`2d`);if(!r||this.renderer.getContext().isContextLost())throw Error(`capture`);n||drawBackground(this,r,e,t),r.drawImage(this.canvas,0,0)}finally{this.renderer.setPixelRatio(i),this.renderer.setSize(r.x,r.y,!1),this.camera.aspect=a,this.camera.updateProjectionMatrix(),o.value=s,this.render()}return new Promise((e,t)=>c.toBlob(n=>n?e(n):t(Error(`PNG`)),`image/png`))}photoBackground(){return{night:`#203b32`,golden:`#976f61`,morning:`#9cbac5`}[this.light]}resize(){if(this.cardDraw)return;let e=this.canvas.clientWidth,t=this.canvas.clientHeight;e&&t&&(this.renderer.setPixelRatio(Math.min(devicePixelRatio,this.pixelCap)),this.renderer.setSize(e,t,!1),this.snow.points.material.uniforms.pixelScale.value=this.canvas.height*1.58,this.camera.aspect=e/t,this.camera.updateProjectionMatrix(),this.framing&&this.aspect!==this.camera.aspect&&this.reset(),this.aspect=this.camera.aspect,this.render())}quality(e){this.pixelCap=e,this.snow.quality(e),this.resize()}reset(){this.framing=!0;let e=Math.atan(Math.tan(U.degToRad(17.5))*Math.min(1,this.camera.aspect)),t=C1/Math.sin(e)*1.16;this.orbit.maxDistance=Math.max(C1*7,t*1.25),this.orbit.target.copy(w1),this.camera.position.setFromSpherical(new vc(t,1.39,.1)).add(w1),this.orbit.update()}move(e,t=1,n=0){this.framing=!1;let r=new vc().setFromVector3(this.camera.position.clone().sub(w1));r.theta+=e*Math.PI/180,r.phi=U.clamp(r.phi+n*Math.PI/180,this.orbit.minPolarAngle,this.orbit.maxPolarAngle),r.radius=U.clamp(r.radius*t,this.orbit.minDistance,this.orbit.maxDistance),this.camera.position.setFromSpherical(r).add(w1),this.orbit.update()}set(e,t){e.scene.updateMatrixWorld(!0);let n=new Yn().setFromObject(e.scene,!0),r=n.getSize(new K);if(n.isEmpty()||!Number.isFinite(r.length())||r.y<1e-4)throw Error(`bounds`);let i=Math.min(1.4/r.y,1.55/r.x,1/r.z),a=n.getCenter(new K);this.clear(),this.placement.scale.setScalar(i),this.placement.position.set(this.miniature.layout.spawn.x-a.x*i,this.miniature.layout.spawn.y-n.min.y*i,this.miniature.layout.spawn.z-a.z*i),this.placement.add(e.scene),this.placement.updateMatrixWorld(!0),this.current=e,this.poses=new qd(e,this.placement,t,!0),bindSceneFloor(this.poses,this.miniature.layout),this.poses.joints=poseRig(this.poses),this.refreshPoseEditor?.(),this.poses.startSeated(this.snow.reduced),this.miniature.avatarShadow.visible=!0,this.render()}clear(){endStroll(this.poses);finishWish(this,false);cancelGift(this);clearGiftFade(this);this.poses?.reset(),this.poses=void 0,this.refreshPoseEditor?.(),this.current&&o1(this.current),this.current=void 0,this.miniature.avatarShadow.visible=!1,this.render()}setLight(e,t){this.transition=void 0,this.light=e;let n=sceneLight(this,e),r=this.hemi.color.clone(),i=this.hemi.groundColor.clone(),a=this.sun.color.clone(),o=new Y(n.sky),s=new Y(n.ground),c=new Y(n.sun),l=this.sun.intensity,u=this.hemi.intensity,power=this.lampPower??n.power,d=this.miniature.window.emissiveIntensity,f=this.sun.position.clone(),p=new K(n.x,n.y,3),m=performance.now()-(this.pausedMs||0),h=e=>{let h=t?1:Math.min(1,(e-m)/950),g=h*h*(3-2*h);this.hemi.color.lerpColors(r,o,g),this.hemi.groundColor.lerpColors(i,s,g),this.sun.color.lerpColors(a,c,g),this.sun.position.lerpVectors(f,p,g),this.hemi.intensity=U.lerp(u,n.ambient,g),this.sun.intensity=U.lerp(l,n.intensity,g);let _=U.lerp(d,n.glow,g);this.lampPower=U.lerp(power,n.power,g);return this.miniature.window.emissiveIntensity=_,this.miniature.window.color.setRGB(.09+.91*this.lampPower,.07+.57*this.lampPower,.05+.2*this.lampPower),this.warm.intensity=_*.75,h>=1};h(m)||(this.transition=h),this.render()}stats(){let e=this.renderer.info;return{triangles:e.render.triangles,calls:e.render.calls,dpr:this.renderer.getPixelRatio(),camera:this.camera.position.toArray(),target:this.orbit.target.toArray()}}},D1=class extends Error{key;constructor(e){super(e),this.key=e}};function O1(e){if(!e)throw new D1(`invalid`)}function k1(e,t){let n=new DataView(e.buffer,e.byteOffset,e.byteLength);if(t===`image/png`)return O1(e.length>=33&&n.getUint32(0)===0x89504e47&&n.getUint32(4)===0xd0a1a0a&&n.getUint32(12)===0x49484452),[n.getUint32(16),n.getUint32(20)];O1(t===`image/jpeg`&&n.getUint16(0)===65496);for(let t=2;t+4<e.length;){for(O1(e[t++]===255);e[t]===255;)t++;let r=e[t++],i=n.getUint16(t);if(O1(i>=2&&t+i<=e.length&&r!==218),[192,193,194].includes(r))return[n.getUint16(t+5),n.getUint16(t+3)];t+=i}throw new D1(`invalid`)}function A1(e){if(e.byteLength>26214400)throw new D1(`large`);let t=new DataView(e);O1(e.byteLength>=32&&t.getUint32(0)===0x676c5446&&t.getUint32(4,!0)===2&&t.getUint32(8,!0)===e.byteLength);let n=t.getUint32(12,!0),r=20+n;O1(n>0&&n<=2**21&&n%4==0&&t.getUint32(16)===0x4a534f4e&&r+8<=e.byteLength);let i=r+8;O1(t.getUint32(r+4)===0x42494e00&&t.getUint32(r,!0)===e.byteLength-i);let a=JSON.parse(new TextDecoder(`utf-8`,{fatal:!0}).decode(new Uint8Array(e,20,n)));if(a.asset?.version!==`2.0`||a.extensions?.VRMC_vrm?.specVersion!==`1.0`)throw new D1(`format`);let o=[a];for(;o.length;){let e=o.pop();if(e&&typeof e==`object`){if(Object.hasOwn(e,`uri`))throw new D1(`external`);for(let t of Object.values(e))typeof t==`object`&&o.push(t)}}let s=a.buffers;O1(s?.length===1&&Number.isSafeInteger(s[0].byteLength)&&s[0].byteLength>0&&e.byteLength-i-s[0].byteLength>=0&&e.byteLength-i-s[0].byteLength<=3);let c=a.bufferViews;O1(Array.isArray(c)&&c.length<=8192);for(let e of c){let t=e.byteOffset??0;O1(e.buffer===0&&Number.isSafeInteger(t)&&t>=0&&Number.isSafeInteger(e.byteLength)&&e.byteLength>0&&t+e.byteLength<=s[0].byteLength)}O1(a.nodes?.length<=2048&&a.meshes?.length<=512&&(a.materials?.length??0)<=512&&(a.images?.length??0)<=128);let l=0,u=0;for(let e of a.accessors??[])O1(Number.isSafeInteger(e.count)&&e.count>0),u+=e.count;if(u>4e6)throw new D1(`large`);for(let t of a.images??[]){let n=c[t.bufferView];O1(n);let[r,a]=k1(new Uint8Array(e,i+(n.byteOffset??0),n.byteLength),t.mimeType);if(O1(r&&a),l+=r*a,Math.max(r,a)>4096||l>32e6)throw new D1(`large`)}return{nodes:a.nodes.length,meshes:a.meshes.length,materials:a.materials?.length??0,images:a.images?.length??0,bones:Object.keys(a.extensions.VRMC_vrm.humanoid.humanBones).length}}var j1={zh:{...rf.zh,...Jd.zh,...Xd.zh,collection:`A Little Christmas`,first:`玻璃球里的`,second:`冬日来信`,hint:`点胸口，角色会走近观察、挥手问好，再等你击掌。点发光的手掌回应。平时点手拆礼物。点绿盒捧起，双击星星放烟花。长按写字，拖动旋转，双指缩放。`,import:`导入我的角色`,replace:`更换角色`,settings:`设置`,reset:`恢复初始视角`,light:`场景光照`,night:`平安夜`,golden:`冬日黄昏`,morning:`雪日清晨`,close:`关闭设置`,low:`省电`,standard:`标准`,high:`高画质`,quality:`画质`,motion:`减少动态效果`,camera:`观察角度`,left:`左转`,right:`右转`,in:`拉近`,out:`拉远`,avatar:`本地角色`,privacy:`角色默认只在本次会话使用。可选择保存在此设备。`,remove:`移除角色`,record:`渲染记录`,canvas:`水晶球，方向键环绕和俯仰，加减键缩放，Home 复位`,fallback:`静态预览 · WebGL2 暂不可用`,retry:`重试`,ready:`已载入`,loading:`正在读取本地模型…`,cancel:`取消导入`,large:`文件或解码资源超出上限。`,invalid:`无法读取此模型，请重新选择有效的 VRM。`,format:`请选择自包含的 VRM 1.0 文件。`,external:`该文件含外部资源引用，已停止导入。`,file:`文件`,time:`首次绘制`,calls:`场景三角形 / 绘制调用`,lost:`图形上下文中断，请等待恢复或重试。`},en:{...rf.en,...Jd.en,...Xd.en,collection:`A Little Christmas`,first:`A winter`,second:`letter`,hint:`Tap the chest to come closer, wave hello and offer a high five. Tap the glowing palm to respond. Tap the green gift to pick it up. Hold glass to draw. Drag to orbit, pinch to zoom. Double-tap the star for fireworks.`,import:`Import my avatar`,replace:`Change avatar`,settings:`Settings`,reset:`Reset view`,light:`Scene lighting`,night:`Silent Night`,golden:`Golden Hour`,morning:`Snowy Morning`,close:`Close settings`,low:`Battery saver`,standard:`Standard`,high:`High`,quality:`Quality`,motion:`Reduce motion`,camera:`Camera views`,left:`Turn left`,right:`Turn right`,in:`Zoom in`,out:`Zoom out`,avatar:`Local avatar`,privacy:`Your avatar stays in this session unless you save it on this device.`,remove:`Remove avatar`,record:`Render details`,canvas:`Snow globe. Arrow keys orbit and tilt, plus and minus zoom, Home resets the view.`,fallback:`Static preview · WebGL2 unavailable`,retry:`Retry`,ready:`Loaded`,loading:`Reading local avatar…`,cancel:`Cancel import`,large:`File or decoding budget exceeded.`,invalid:`Unable to read this avatar. Choose a valid VRM.`,format:`Choose a self-contained VRM 1.0 file.`,external:`External resources detected. Import stopped.`,file:`File`,time:`First draw`,calls:`Scene triangles / draw calls`,lost:`Graphics context interrupted. Wait for recovery or retry.`}},M1=e=>document.getElementById(e);function N1(e){try{return localStorage.getItem(`snowglobe.`+e)}catch{return null}}function P1(e,t){try{localStorage.setItem(`snowglobe.`+e,t)}catch{}}var F1=matchMedia(`(prefers-reduced-motion: reduce)`),I1=N1(`locale`),L1=I1===`zh`||I1===`en`?I1:`zh`,R1=N1(`motion`)===null?F1.matches:N1(`motion`)===`true`,z1=`night`,B1=null,V1=0,H1=!1,U1,W1,G1=M1(`canvas`),K1=M1(`drawer`),q1=M1(`quality`),J1=M1(`reduced`);q1.value=[`1`,`1.5`,`2`].includes(N1(`quality`)??``)?N1(`quality`):`1.5`;function Y1(){if(!U1)return;let e=j1[L1],t=U1.stats(),n=M1(`metrics`);n.replaceChildren();let r=[[e.calls,t.triangles+` / `+t.calls],[`DPR`,String(t.dpr)]];W1&&r.unshift([e.file,W1.file],[`SHA-256`,W1.hash],[e.time,W1.ms+` ms`]);for(let[e,t]of r){let r=document.createElement(`dt`),i=document.createElement(`dd`);r.textContent=e,i.textContent=t,n.append(r,i)}n.dataset.camera=JSON.stringify(t)}function X1(){let e=j1[L1];document.documentElement.lang=L1===`zh`?`zh-CN`:`en`;for(let t of document.querySelectorAll(`[data-i]`))t.textContent=e[t.dataset.i];for(let t of document.querySelectorAll(`[data-label]`)){let n=e[t.dataset.label];t.setAttribute(`aria-label`,n),t.title=n}M1(`pick`).querySelector(`span`).textContent=e[W1?`replace`:`import`],M1(`language`).textContent=L1===`zh`?`EN`:`中文`,M1(`language`).setAttribute(`aria-label`,L1===`zh`?`English`:`简体中文`),M1(`status`).toggleAttribute(`data-ready`,!H1&&B1===`ready`),M1(`status`).textContent=H1?e.lost:B1?e[B1]:``,M1(`cancel`).hidden=B1!==`loading`,M1(`remove`).hidden=!W1;let t=!U1||H1;for(const id of [`pose-open`,`desk-open`,`pine-lamp`,`room-lamp`,`draw-full`,`snow`,`perform`,`gift`,`knock`,`sense`])M1(id)?.toggleAttribute(`disabled`,t);M1(`pick`).toggleAttribute(`disabled`,t),M1(`reset`).toggleAttribute(`disabled`,t),M1(`fallback`).hidden=!t,t&&(M1(`fallback`).querySelector(`img`).src=`./assets/fallback/empty-globe.png`);for(let e of document.querySelectorAll(`[data-mode]`))e.disabled=t,e.setAttribute(`aria-pressed`,String(e.dataset.mode===z1));document.body.dataset.light=z1,document.body.classList.toggle(`reduce`,R1),Z1.refresh(),Q1.paint(),M1(`camera-open`).toggleAttribute(`disabled`,t),J1.checked=R1,Y1()}try{U1=new E1(G1),U1.quality(Number(q1.value))}catch(e){console.error(`WebGL initialization failed`,e)}var Z1=cf(U1,()=>L1);Yd(U1,()=>L1);var Q1={paint(){},boot(){}};j1.zh.privacy=`非官方个人作品。请导入你有权使用的 VRM。角色只在本机读取，刷新后需重新选择。`,j1.en.privacy=`Unofficial personal project. Import a VRM you have permission to use. Your avatar stays on this device for this session.`,U1?.reduce(R1),U1?.orbit.addEventListener(`end`,Y1),M1(`language`).onclick=()=>{L1=L1===`zh`?`en`:`zh`,P1(`locale`,L1),X1()},M1(`settings`).onclick=()=>{Y1(),K1.showModal()},M1(`close`).onclick=()=>K1.close(),K1.addEventListener(`click`,e=>{e.target===K1&&(e.offsetX<0||e.offsetX>=K1.clientWidth||e.offsetY<0||e.offsetY>=K1.clientHeight)&&K1.close()}),q1.onchange=()=>{P1(`quality`,q1.value),U1?.quality(Number(q1.value)),Y1()},J1.onchange=()=>{R1=J1.checked,P1(`motion`,String(R1)),U1?.reduce(R1),U1?.setLight(z1,!0),X1()},F1.onchange=()=>{N1(`motion`)===null&&(R1=F1.matches,U1?.reduce(R1),U1?.setLight(z1,!0),X1())};for(let e of document.querySelectorAll(`[data-mode]`))e.onclick=()=>{z1=e.dataset.mode,Z1.changeLight(z1===`night`),U1?.setLight(z1,R1),X1()};var $1={left:[-45,1,0],right:[45,1,0],in:[0,.84,0],out:[0,1/.84,0],up:[0,1,-10],down:[0,1,10]};function e0(e){U1?.move(...$1[e]),Y1()}for(let e of document.querySelectorAll(`[data-act]`))e.onclick=()=>e0(e.dataset.act);M1(`reset`).onclick=()=>{U1?.reset(),Y1()},G1.onkeydown=e=>{let t={ArrowLeft:`left`,ArrowRight:`right`,ArrowUp:`up`,ArrowDown:`down`,"+":`in`,"=":`in`,"-":`out`};e.key===`Home`?(e.preventDefault(),U1?.reset(),Y1()):t[e.key]&&(e.preventDefault(),e0(t[e.key]))},M1(`retry`).onclick=()=>location.reload(),G1.addEventListener(`webglcontextlost`,e=>{e.preventDefault(),++V1,H1=!0,B1=W1?`ready`:null,X1()}),G1.addEventListener(`webglcontextrestored`,()=>{H1=!1,U1?.render(),X1()});var t0=M1(`file`);M1(`pick`).onclick=()=>t0.click(),M1(`cancel`).onclick=()=>{++V1,B1=W1?`ready`:null,X1()},M1(`remove`).onclick=()=>{++V1,U1?.clear(),W1=void 0,B1=null,X1()},t0.onchange=async()=>{let e=t0.files?.[0];t0.value=``,e&&await n0(e)};async function n0(e){if(!e||!U1||H1)return;let t=++V1,n=performance.now();B1=`loading`,X1();let r;try{if(e.size>26214400)throw new D1(`large`);let i=await e.arrayBuffer();if(t!==V1)return;A1(i);let a=await crypto.subtle.digest(`SHA-256`,i);if(t!==V1||(r=await a1(i),t!==V1))return;let o=Array.from(new Uint8Array(a),e=>e.toString(16).padStart(2,`0`)).join(``);loadFaces(o),U1.set(r,o),r=void 0,W1={file:e.name,hash:o,ms:Math.round(performance.now()-n)},B1=`ready`}catch(e){t===V1&&(B1=e instanceof D1?e.key:`invalid`)}finally{r&&o1(r),t===V1&&X1()}}X1(),Q1.boot();
 // Hand interaction, using the same camera and render pass as the snowglobe.
 function palmPoint(p,side){
  const joint=k=>p.vrm.humanoid.getNormalizedBoneNode(side+k)?.getWorldPosition(new K)
@@ -6820,7 +6820,7 @@ function randomReaction(world){
  selectMove(world,key)
 }
 
-let backdrop=null
+let backdrop=null,cardBackground
 function photoSurface(world){
  return backdrop?'url("'+backdrop.url+'") center / cover no-repeat':world?.photoBackground()||''
 }
@@ -6890,6 +6890,7 @@ function installBackdrops(){
   }
   return {image,url:image.toDataURL('image/jpeg',.94)}
  }
+ cardBackground=i=>i?art(i).image:null
  function sync(){
   const title=tr('更换背景','Background')
   dialog.querySelector('h2').textContent=el('backdrop-open').querySelector('span').textContent=title
@@ -7123,17 +7124,18 @@ function stepFireworks(w,dt){
 
 // Advance only during visible animation frames, never catch up after a hidden tab.
 // Give a scheduled visit a clear approach; ordinary walks fill the gaps.
-function planActivity(w){
+function planActivity(w,options){
  const p=w.poses,nav=p?.navigation
  if(!nav||p.stroll||p.manualPose||p.blend||p.queued||p.action!=='idle')return false
  const {offsetX,offsetZ}=nav
  nav.walksBeforeVisit??=Math.random()<.7?0:1
- if(!nav.walksBeforeVisit&&!w.snow.reduced&&!w.starTimer&&!p.egg){
+ const {walk=true,scene=true}=options||{}
+ if(scene&&(!walk||!nav.walksBeforeVisit)&&!w.snow.reduced&&!w.starTimer&&!p.egg){
   nav.azimuth=w.orbit.getAzimuthalAngle()
   const stop=chooseVisitTarget(nav,p.initialX-offsetX,p.initialZ-offsetZ,w.garlandOn)
   if(stop&&planVisit(w,stop))return true
  }
- if(!planStroll(p))return false
+ if(!walk||!planStroll(p))return false
  nav.walksBeforeVisit=Math.max(0,nav.walksBeforeVisit-1)
  return true
 }
@@ -7892,6 +7894,47 @@ if(U1){
   if(!U1.companion)parkRoam(p)
  },true)
 }
+// The desk owns a separate schedule. Explicit invitations always go first.
+const deskRates={quiet:[60,120],normal:[20,45],lively:[8,20]}
+function deskPreferences(raw){
+ const out={rate:Object.hasOwn(deskRates,raw?.rate)?raw.rate:'normal'}
+ for(const key of ['walk','motion','scene'])out[key]=raw?.[key]!==false
+ return out
+}
+function deskInterval(d,random=Math.random){
+ const [low,high]=deskRates[d.behavior.rate]
+ const scale=d.session==='focus'?1.75:d.session==='rest'?.65:1
+ return (low+(high-low)*random())*scale
+}
+function rescheduleDesk(d,session){
+ if(d.session===session)return
+ d.session=session
+ d.remaining=deskInterval(d)
+}
+function deskActivity(w,d){
+ const {walk,motion,scene}=d.behavior
+ const p=w.poses
+ if(!walk&&!motion&&!scene)return
+ const focus=d.session==='focus'
+ if(p.action==='sit'){
+  // Rising is preparation for the next activity, not an extra random action.
+  selectMove(w,'idle')
+  d.remaining=1.15
+  return
+ }
+ if(p.action!=='idle')return
+ const gesture=motion&&(focus||d.afterWalk||(!walk&&!scene))
+ if(!gesture&&(scene||walk)&&planActivity(w,d.behavior)){
+  d.afterWalk=true
+  return
+ }
+ if(!motion)return
+ d.afterWalk=false
+ const choices=(focus?['look','sit']:['look','wave','tilt','nod','sit']).filter(m=>m!==d.last)
+ const move=choices[Math.floor(Math.random()*choices.length)]
+ d.last=move
+ selectMove(w,move)
+}
 function companionStep(w,dt){
  if(w.poses?.pendingFront)return approachFront(w)
  if(w.poses?.pendingGift&&!document.hidden){
@@ -7899,29 +7942,12 @@ function companionStep(w,dt){
   else return approachGreenGift(w)
  }
  if(!w.companion)return roamStep(w,dt)
- const d=w.companion
- if(!d||document.hidden||!w.poses||w.parcel)return
- if(w.poses.stroll)return
+ const d=w.companion,p=w.poses
+ if(document.hidden||!p||w.parcel||p.stroll||p.blend||p.queued||d.editing)return
  d.remaining-=Math.min(.25,dt)
- if(d.remaining>0)return
- const p=w.poses
- if(p.action==='sit'){
-  selectMove(w,'idle')
-  d.remaining=6+Math.random()*6
- }else if(p.action==='idle'){
-  if(!d.afterWalk&&planActivity(w)){
-   d.afterWalk=true;d.remaining=4+Math.random()*5
-   return
-  }
-  d.afterWalk=false
-  if(!d.moves.length)d.moves=['look','wave','tilt','nod','sit','look','sit']
-  const options=d.moves.filter(m=>m!==d.last)
-  const move=options.length?options[Math.floor(Math.random()*options.length)]:d.moves[0]
-  d.moves.splice(d.moves.indexOf(move),1)
-  d.last=move
-  selectMove(w,move)
-  d.remaining=move==='sit'?24+Math.random()*22:Hd[move]+9+Math.random()*13
- }else if(p.repeatWave)selectMove(w,'idle')
+ if(d.remaining>0||!['sit','idle'].includes(p.action))return
+ d.remaining=deskInterval(d)
+ deskActivity(w,d)
 }
 function installCompanion(w){
  const el=id=>document.getElementById(id)
@@ -7966,11 +7992,61 @@ function installCompanion(w){
  const settings=btn('settings'),panel=btn('panel')
  let prefs={}
  try{prefs=JSON.parse(localStorage.getItem('inkmas.desk.v1'))||{}}catch{}
+ const behavior=deskPreferences(prefs.behavior)
+ const behaviorPanel=btn('behavior-panel')
+ function syncBehavior(){
+  const names={quiet:tr('安静','Quiet'),normal:tr('正常','Normal'),lively:tr('活泼','Lively')}
+  const allOff=!behavior.walk&&!behavior.motion&&!behavior.scene
+  btn('behavior').textContent=tr('陪伴行为','Behavior')+' · '+(allOff?tr('仅手动','Manual'):names[behavior.rate])
+  btn('behavior-title').textContent=tr('陪伴行为','Companion behavior')
+  btn('behavior-done').textContent=tr('完成','Done')
+  btn('rate-title').textContent=tr('活跃程度','Activity level')
+  for(const key of Object.keys(names)){
+   const control=btn('rate-'+key)
+   control.textContent=names[key]
+   control.setAttribute('aria-pressed',String(behavior.rate===key))
+   control.disabled=allOff
+  }
+  const [lo,hi]=deskRates[behavior.rate]
+  btn('rate-note').textContent=allOff?tr('只保留手动互动和待机小动作','Manual interactions and idle motion only'):tr('通常每隔 '+lo+'～'+hi+' 秒活动一次','Usually every '+lo+'–'+hi+' seconds')
+  const rows={
+   walk:[tr('自由走动','Free roaming'),tr('在雪地上随意散步','Wander in the snow')],
+   motion:[tr('随机动作','Random poses'),tr('原地挥手、看雪或坐下','Wave, watch snow or sit in place')],
+   scene:[tr('场景互动','Scene visits'),tr('主动走到树旁、礼盒或玻璃前','Walk over to the tree, gifts or glass')]
+  }
+  for(const [key,[name,hint]] of Object.entries(rows)){
+   btn(key).checked=behavior[key]
+   btn(key+'-title').textContent=name
+   btn(key+'-hint').textContent=hint
+  }
+  btn('behavior-note').textContent=volatile?tr('浏览器未允许保存，本次有效','Storage unavailable · session only'):tr('自动保存 · 专注时减少活动，休息时更活跃','Auto-saved · Less active during focus, livelier on breaks')
+ }
+ function changeBehavior(key,value){
+  behavior[key]=value
+  persist()
+  const d=w.companion
+  if(d)d.remaining=deskInterval(d)
+  syncBehavior()
+ }
+ for(const key of ['walk','motion','scene'])btn(key).onchange=e=>changeBehavior(key,e.target.checked)
+ for(const key of Object.keys(deskRates))btn('rate-'+key).onclick=()=>changeBehavior('rate',key)
+ btn('behavior').onclick=()=>{
+  clearTimeout(hideTimer)
+  w.companion.editing=true
+  syncBehavior()
+  behaviorPanel.showModal()
+ }
+ btn('behavior-done').onclick=()=>behaviorPanel.close()
+ behaviorPanel.onclose=()=>{
+  if(!w.companion)return
+  w.companion.editing=false
+  reveal()
+ }
  const valid=n=>Number.isInteger(n)&&n>=1&&n<=180
  const durations=[valid(prefs.focus)?prefs.focus:25,valid(prefs.rest)?prefs.rest:5]
  let last=prefs.last,count=Number.isInteger(prefs.count)?prefs.count:0,volatile=false
  function persist(){
-  try{localStorage.setItem('inkmas.desk.v1',JSON.stringify({focus:durations[0],rest:durations[1],last,count}))}catch{volatile=true}
+  try{localStorage.setItem('inkmas.desk.v1',JSON.stringify({focus:durations[0],rest:durations[1],last,count,behavior}))}catch{volatile=true}
  }
  function day(date){return Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/86400000}
  let phase=0,left=durations[0]*60000,end=0,ticker,notice='',timer=false
@@ -7994,6 +8070,7 @@ function installCompanion(w){
     timer=true;reveal()
    }
   }
+  rescheduleDesk(w.companion,end?(phase?'rest':'focus'):null)
   const sec=Math.ceil(left/1000),mode=phase?tr('休息','Break'):tr('专注','Focus')
   function label(id,value){if(btn(id).textContent!==value)btn(id).textContent=value}
   const wide=landscape.matches
@@ -8050,6 +8127,7 @@ function installCompanion(w){
  let hideTimer,eco=true
  try{eco=localStorage.getItem('inkmas.desk.eco')!=='off'}catch{}
  function labels(){
+  syncBehavior()
   const zh=L1==='zh'
   open.textContent=zh?'陪伴':'Companion'
   power.textContent=zh?'省电 · '+(eco?'开':'关'):'Eco · '+(eco?'On':'Off')
@@ -8065,7 +8143,7 @@ function installCompanion(w){
  function reveal(){
   clearTimeout(hideTimer)
   bar.hidden=false
-  hideTimer=setTimeout(()=>{if(settings.hidden&&(!bar.matches(':focus-within')||!bar.querySelector(':focus-visible')))bar.hidden=true},4200)
+  hideTimer=setTimeout(()=>{if(!behaviorPanel.open&&settings.hidden&&(!bar.matches(':focus-within')||!bar.querySelector(':focus-visible')))bar.hidden=true},4200)
  }
  function applyPower(){
   w.companion.eco=eco
@@ -8082,7 +8160,8 @@ function installCompanion(w){
   const p=w.poses,o=w.orbit
   clearTimeout(w.starTimer);w.starTimer=null
   w.companion={quality:w.pixelCap,position:w.camera.position.clone(),target:o.target.clone(),max:o.maxDistance,
-   auto:w.framing,scroll:scrollY,resting:p?.action==='sit',remaining:5,moves:['look'],reveal,owns:false}
+   auto:w.framing,scroll:scrollY,resting:p?.action==='sit',behavior,session:null,reveal,owns:false}
+  w.companion.remaining=deskInterval(w.companion)
   if(p?.repeatWave&&!w.parcel)selectMove(w,'idle')
   page.classList.add('desk')
   w.framing=true;applyPower();w.reset();draw();ticker=setInterval(draw,500);reveal()
@@ -8092,6 +8171,7 @@ function installCompanion(w){
  function leave(){
   const d=w.companion
   if(!d)return
+  if(behaviorPanel.open)behaviorPanel.close()
   releaseWake(d)
   stopPickup(w)
   if(w.poses?.navigation&&!w.poses.manualPose&&!w.parcel){
@@ -8122,6 +8202,7 @@ function installCompanion(w){
  })
  window.addEventListener('keydown',e=>{
   if(!w.companion)return
+  if(behaviorPanel.open)return
   if(e.key==='Escape'){e.preventDefault();leave()}
   else if(e.key==='Tab'||e.key==='Enter')reveal()
  })
@@ -9164,6 +9245,258 @@ function installPoseEditor(w){
 }
 if(U1)installPoseEditor(U1)
 
+// A card fragment is intentionally limited to three text fields and two preset IDs.
+const cardMotions={wave:['挥手','Wave'],greet:['招手','Say hello'],wish:['许愿','Make a wish'],look:['看雪','Watch snow'],embrace:['张开双臂','Open arms'],cheer:['跃起欢呼','Cheer']}
+const cardSkies=[['原始松绿','Evergreen'],['极光雪原','Aurora'],['莓果烛光','Cranberry'],['蓝调星夜','Midnight'],['暮色雪松','Dusk']]
+function cardURL(c){
+ const bytes=new TextEncoder().encode(JSON.stringify([c.to,c.from,c.message,c.move,c.bg]))
+ const data=btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
+ return 'https://woodennelly-pixel.github.io/INKMAS/#card1='+data
+}
+function readCard(hash){
+ if(!/^#card1=[A-Za-z0-9_-]{1,1100}$/.test(hash))return null
+ try{
+  const raw=atob(hash.slice(7).replaceAll('-','+').replaceAll('_','/'))
+  const fields=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(raw,ch=>ch.charCodeAt(0))))
+  if(!Array.isArray(fields)||fields.length!==5)return null
+  const [to,from,message,move,bg]=fields
+  if(![to,from,message].every((v,i)=>typeof v==='string'&&v.length<=(i===2?60:12))||!message.trim())return null
+  if(typeof move!=='string'||!Object.hasOwn(cardMotions,move)||!Number.isInteger(bg)||!cardSkies[bg])return null
+  return {to,from,message,move,bg}
+ }catch{return null}
+}
+function cardLetter(data,sky,opened){
+ const layer=document.createElement('canvas')
+ layer.width=1080;layer.height=1440
+ const g=layer.getContext('2d')
+ const grad=g.createLinearGradient(0,0,0,1440)
+ grad.addColorStop(0,'#0b2220');grad.addColorStop(.53,'#426455');grad.addColorStop(1,'#0d241f')
+ g.fillStyle=grad;g.fillRect(0,0,1080,1440)
+ if(sky)g.drawImage(sky,0,0,1080,1440)
+ const shade=g.createLinearGradient(0,0,0,1440)
+ shade.addColorStop(0,'#06121766');shade.addColorStop(.53,'#06121700');shade.addColorStop(.80,'#071b20bc');shade.addColorStop(1,'#071719f5')
+ g.fillStyle=shade;g.fillRect(0,0,1080,1440)
+ const gold='#f7d693'
+ g.strokeStyle='#ffdc948a';g.lineWidth=2;g.beginPath();g.roundRect(25,25,1030,1390,28);g.stroke()
+ function star(x,y,r){
+  g.beginPath();g.moveTo(x,y-r)
+  g.quadraticCurveTo(x+r*.12,y-r*.1,x+r*.74,y)
+  g.quadraticCurveTo(x+r*.12,y+r*.1,x,y+r)
+  g.quadraticCurveTo(x-r*.12,y+r*.1,x-r*.74,y)
+  g.quadraticCurveTo(x-r*.12,y-r*.1,x,y-r);g.fill()
+ }
+ g.fillStyle=gold
+ for(const x of [65,1015])for(const y of [65,1375])star(x,y,18)
+ g.textAlign='center';g.textBaseline='middle';g.font='25px Georgia,serif'
+ g.fillText('I N K M A S',540,72)
+ g.shadowColor='#fac0698a';g.shadowBlur=11
+ g.font='106px WinterScript,Georgia,serif';g.fillStyle='#ffe6aa'
+ g.fillText('Merry Christmas',540,164,880)
+ g.shadowBlur=0
+ const divider=1012
+ g.fillStyle=gold
+ star(540,divider,18);star(501,divider,7);star(579,divider,7)
+ g.fillRect(161,divider,302,1.5);g.fillRect(617,divider,302,1.5)
+ g.font='500 41px system-ui,sans-serif'
+ const recipient=data.to?'To  '+data.to:'For you'
+ g.fillText(recipient,540,1073,850)
+ if(!opened)return layer
+ const text=data.message.replace(/\s+/gu,' ').trim()
+ let lines=[]
+ const tokens=typeof Intl.Segmenter==='function'?[...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(text)].map(s=>s.segment):Array.from(text)
+ for(let size=47;size>=30;size--){
+  g.font='500 '+size+'px system-ui,sans-serif'
+  lines=['']
+  for(const token of tokens){
+   let line=lines.at(-1)
+   if(g.measureText(line+token).width>880){
+    const start=line.lastIndexOf(' ')
+    if(start>line.length*.6&&/[a-z]/i.test(token)){
+     lines[lines.length-1]=line.slice(0,start)
+     lines.push(line.slice(start+1)+token)
+    }else lines.push(token.trimStart())
+   }else lines[lines.length-1]+=token
+  }
+  if(lines.length<=3)break
+ }
+ // Share the space between lines instead of leaving a lone word or punctuation.
+ if(lines.length>1){
+  const balanced=[]
+  let rest=tokens.slice()
+  for(let n=lines.length;n>1;n--){
+   const total=g.measureText(rest.join('')).width
+   let score=Infinity,split=0
+   for(let i=1;i<rest.length;i++){
+    const width=g.measureText(rest.slice(0,i).join('')).width
+    if(width>895)break
+    if(total-width>895*(n-1)||/^[，。！、？；：,.!?]/.test(rest[i]))continue
+    const penalty=/[a-z0-9]$/i.test(rest[i-1])&&/^[a-z0-9]/i.test(rest[i])?200:0
+    const loss=Math.abs(width-total/n)+penalty-(/[，。！？,!?]/.test(rest[i-1])?80:0)
+    if(loss<score){score=loss;split=i}
+   }
+   if(!split)break
+   balanced.push(rest.splice(0,split).join('').trim())
+  }
+  if(balanced.length===lines.length-1)lines=[...balanced,rest.join('').trim()]
+ }
+ g.fillStyle='#fff8ec'
+ lines.forEach((line,i)=>g.fillText(line,540,1201+(i-(lines.length-1)/2)*63,898))
+ g.fillStyle=gold;g.font='38px Georgia,system-ui,sans-serif'
+ if(data.from)g.fillText('—  '+data.from,540,1344,844)
+ else star(540,1345,12)
+ return layer
+}
+function startCardScene(w,draw){
+ const p=w.poses,cam=w.camera,orbit=w.orbit
+ const manual=p.manualPose,wasSitting=p.action==='sit',end=w.beginPhoto()
+ finishWish(w,false)
+ const stored={light:w.light,room:w.roomOff,tree:w.garlandOn,progress:w.garlandProgress,enabled:orbit.enabled,max:orbit.maxDistance}
+ selectMove(w,'idle')
+ clearGiftFade(w)
+ if(p.navigation)returnToSpawn(p)
+ p.blend=null;p.reset();p.step(0,w.snow.reduced)
+ w.cardDraw=draw
+ w.roomOff=false;w.garlandOn=true;w.garlandProgress=1;w.setLight('night',true)
+ orbit.enabled=false;orbit.maxDistance=20
+ w.renderer.setPixelRatio(1);w.renderer.setSize(760,760,false)
+ w.snow.points.material.uniforms.pixelScale.value=760*1.58
+ cam.aspect=1;cam.updateProjectionMatrix()
+ orbit.target.set(0,1.18,0);cam.position.set(.53,2.57,8.30);orbit.update();w.render()
+ return ()=>{
+  w.cardDraw=null
+  selectMove(w,wasSitting?'sit':'idle')
+  if(manual){
+   p.blend=null;p.manualPose=manual
+   const r=manual.root
+   p.placement.position.set(p.initialX+r[0],p.initialY+r[1],p.initialZ+r[2])
+   p.placement.quaternion.fromArray(r,3).normalize()
+   applyJointAngles(p,manual.angles)
+   w.refreshPoseEditor?.();w.onActionChange?.()
+  }
+  orbit.enabled=stored.enabled;orbit.maxDistance=stored.max
+  w.roomOff=stored.room;w.garlandOn=stored.tree;w.garlandProgress=stored.progress
+  w.setLight(stored.light,true);syncLamps();end()
+ }
+}
+function installCards(w){
+ const el=k=>document.getElementById('card-'+k)
+ const editor=el('edit'),stage=el('stage'),paper=el('paper'),ctx=paper.getContext('2d')
+ const tr=(zh,en)=>L1==='zh'?zh:en
+ const say=value=>el('status').textContent=value
+ let data,sky,letter,opened=false,restore=null,recipient=false,resultURL,version=0
+ function labels(){
+  const words={open:['贺卡','Card'],title:['制作圣诞贺卡','Christmas card'],'to-label':['收件人','To'],'from-label':['署名','From'],'message-label':['祝福语','Message'],'move-label':['打开时的动作','On opening'],'bg-label':['贺卡背景','Background'],preview:['预览贺卡','Preview card'],replay:['重播','Replay'],save:['存图片','Save PNG'],copy:['复制链接','Copy link'],'unseal-label':['点礼盒打开贺卡','Tap to open']}
+  for(const [k,word] of Object.entries(words))el(k).textContent=tr(...word)
+  el('to').placeholder=tr('给谁','Recipient');el('from').placeholder=tr('你的名字','Your name')
+  el('message-label').textContent=tr('祝福语 · 最多 60 字','Message · Up to 60 characters')
+  el('help').textContent=tr('存图片保留当前角色。分享链接用小白熊，持有链接的人能读到祝福和署名。','Save a picture with your character. Anyone with the link sees the bear and your message and names.')
+  el('cancel').ariaLabel=tr('关闭','Close')
+  stage.ariaLabel=tr('圣诞贺卡','Christmas card')
+  const move=el('move').value,bg=el('bg').value
+  el('move').replaceChildren(...Object.entries(cardMotions).map(([id,n])=>new Option(tr(...n),id)))
+  el('bg').replaceChildren(...cardSkies.map((n,i)=>new Option(tr(...n),i)))
+  el('move').value=move||'wave';el('bg').value=bg||'1'
+ }
+ labels()
+ document.getElementById('language').addEventListener('click',()=>queueMicrotask(labels))
+ el('open').onclick=()=>{
+  if(w?.mist?.active||w?.companion||w?.photoMode)return
+  editor.showModal()
+ }
+ el('cancel').onclick=()=>editor.close()
+ function paint(){
+  if(!letter)return
+  ctx.drawImage(letter,0,0)
+  if(w?.cardDraw)ctx.drawImage(w.canvas,100,159,880,880)
+  else{
+   ctx.fillStyle='#ffdcab';ctx.font='200px serif';ctx.textAlign='center';ctx.fillText('❄',540,680)
+  }
+ }
+ function refresh(){
+  letter=cardLetter(data,sky,opened)
+  if(w?.cardDraw)w.render();else paint()
+ }
+ function resetResult(){
+  el('result').hidden=true;el('link').hidden=true
+  if(resultURL)URL.revokeObjectURL(resultURL)
+  resultURL=null
+ }
+ function reveal(){
+  version++;resetResult()
+  opened=true;el('unseal').hidden=true;el('replay').hidden=false;el('save').hidden=false
+  paper.ariaLabel=[data.to,data.message,data.from].join(' ')
+  if(restore){
+   selectMove(w,'idle')
+   selectMove(w,data.move,data.move==='wave'||data.move==='greet')
+   if(w.wishLights)w.wishLights.automatic=true
+  }
+  refresh()
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)paper.animate([{opacity:.6,transform:'scale(.98)'},{opacity:1,transform:'scale(1)'}],{duration:430,easing:'ease-out'})
+  say(recipient?'':tr('保存当前画面，或复制小白熊贺卡链接','Save this frame or copy a bear card link'))
+ }
+ function show(info,received){
+  if(stage.open)return
+  version++;data=info;recipient=received;opened=false
+  sky=cardBackground(data.bg)
+  el('back').textContent=received?tr('进水晶球','Explore'):tr('编辑','Edit')
+  el('replay').hidden=el('save').hidden=true;el('unseal').hidden=false
+  el('copy').hidden=received
+  paper.ariaLabel=tr('送给 ','For ')+(info.to||tr('你','you'))
+  resetResult();say(received?'':tr('预览使用当前角色，链接使用小白熊','Preview uses your character. Links use the bear.'))
+  letter=cardLetter(info,sky,false)
+  if(w?.poses)restore=startCardScene(w,paint)
+  else paint()
+  stage.showModal();stage.scrollTop=0
+  document.fonts.load('106px WinterScript').then(()=>{if(stage.open)refresh()}).catch(()=>{})
+ }
+ el('form').onsubmit=e=>{
+  e.preventDefault()
+  const message=el('message').value.trim()
+  if(!message){el('message').value='';el('message').reportValidity();return}
+  if(w&&!w.poses&&B1==='loading'){el('help').textContent=tr('正在载入角色，稍后再点预览','Loading the character. Try again shortly.');return}
+  show({message,to:el('to').value.trim(),from:el('from').value.trim(),move:el('move').value,bg:+el('bg').value},false)
+ }
+ el('unseal').onclick=el('replay').onclick=reveal
+ el('back').onclick=()=>stage.close()
+ stage.onclose=()=>{
+  version++
+  restore?.();restore=null;sky=letter=null;resetResult()
+  if(recipient&&location.hash.startsWith('#card1=')){
+   try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+  }
+ }
+ el('copy').onclick=async()=>{
+  const link=cardURL(data)
+  try{
+   await navigator.clipboard.writeText(link)
+   say(tr('链接已复制，朋友点开就能收卡','Link copied'))
+  }catch{
+   el('link').value=link;el('link').hidden=false;el('link').select()
+   say(tr('长按下方链接复制','Press and hold the link to copy'))
+   el('link').scrollIntoView({block:'nearest'})
+  }
+ }
+ el('save').onclick=()=>{
+  const id=++version
+  paper.toBlob(blob=>{
+   if(id!==version||!stage.open)return
+   if(!blob){say(tr('保存失败，请重试','Could not save. Try again.'));return}
+   resetResult();resultURL=URL.createObjectURL(blob)
+   const a=document.createElement('a');a.href=resultURL;a.download='INKMAS-Christmas.png'
+   document.body.append(a);a.click();a.remove()
+   el('result').src=resultURL;el('result').hidden=false
+   say(tr('如未下载，可长按下方图片保存','If the download did not start, hold the image below'))
+  },'image/png')
+ }
+ function receive(){
+  if(!location.hash.startsWith('#card1=')||w?.companion||w?.photoMode||w?.mist?.active)return
+  const card=readCard(location.hash)
+  if(card)show(card,true)
+  else{el('help').textContent=tr('贺卡链接不完整，请重新复制链接。','Incomplete link. Please copy the whole link.');editor.showModal()}
+ }
+ return ()=>{receive();window.addEventListener('hashchange',receive)}
+}
+
 // Use Snowglobe's own importer to preserve its sizing, pose and ground contact.
 async function loadDefaultAvatar(){
   const request=V1
@@ -9174,4 +9507,6 @@ async function loadDefaultAvatar(){
     if(request===V1)await n0(new File([blob],'INKMAS.vrm'))
   }catch(error){console.warn(error)}
 }
-if(U1)loadDefaultAvatar()
+const receiveCard=installCards(U1)
+if(U1)loadDefaultAvatar().finally(receiveCard)
+else receiveCard()

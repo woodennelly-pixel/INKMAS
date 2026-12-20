@@ -8,4 +8,6 @@ async function loadDefaultAvatar(){
     if(request===V1)await n0(new File([blob],'INKMAS.vrm'))
   }catch(error){console.warn(error)}
 }
-if(U1)loadDefaultAvatar()
+const receiveCard=installCards(U1)
+if(U1)loadDefaultAvatar().finally(receiveCard)
+else receiveCard()
