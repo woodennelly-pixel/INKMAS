@@ -1,6 +1,22 @@
 function smileEyes(scene){
  const eye=scene.getObjectByName('Eye_Model__M_Eye')
- if(!eye?.material||eye.geometry.attributes.position.count!==62)return
+ if(!eye){
+  // The bundled bear uses two eye groups, each with a separate highlight.
+  const pair=['BearEyeL','BearEyeR'].map(k=>scene.getObjectByName(k))
+  if(!pair.every(e=>e?.children.length===2))return
+  const rest=pair.map(e=>e.scale.clone())
+  let lid=0,blink=0
+  function apply(){
+   const w=Math.max(lid,blink)
+   pair.forEach((eye,i)=>{
+    eye.scale.set(rest[i].x*(1+.21*w),rest[i].y*(1-.845*w),rest[i].z)
+    eye.children[1].visible=w<.55
+   })
+  }
+  return {gaze:{value:new W()},get value(){return lid},set value(v){lid=v;apply()},
+   blink:{get value(){return blink},set value(v){blink=v;apply()}}}
+ }
+ if(!eye.material||eye.geometry.attributes.position.count!==62)return
  const value={value:0,blink:{value:0},gaze:{value:new W()}},mat=eye.material
  mat.onBeforeCompile=shader=>{
   shader.uniforms.lid=value;shader.uniforms.blinkAmount=value.blink
@@ -74,6 +90,18 @@ function actionEyes(p){
 function autoFace(p){
  const k=p.action,s=p.elapsed,t=p.clock,end=Hd[k]-s
  const user=savedFaces[k],base=facePlan[k]||facePlan.idle
+ const visit=p.stroll?.visit
+ if(visit?.atGlass||visit?.seated){
+  const face=withEyes(user||base).slice()
+  if(!user)for(let i=0;i<4;i++)face[i]=U.lerp(face[i],facePlan.wish[i],visit.smile||0)
+  if(!noEyeCue.has(k))face[6]=U.lerp(face[6],.1,visit.close||0)
+  return face
+ }
+ const stretch=visit?.stretch
+ if(stretch){
+  const rest=withEyes(user||base)
+  return [.021,.021,.017,0,.006,.006,.1].map((x,i)=>U.lerp(rest[i],x,stretch))
+ }
  // Saved mouth and brow settings stay intact. Only deliberate eye cues
  // layer over the saved smile-eye amount, independently of random blinks.
  if(user){
@@ -289,8 +317,13 @@ function idleGlance(p,reduce){
  }
 }
 function performExtra(p,reduce){
- eggPose(p,reduce)
- idleGlance(p,reduce)
+ if(p.stroll?.visit){
+  p.placement.rotation.y=0
+  p.glance=null
+ }else{
+  eggPose(p,reduce)
+  idleGlance(p,reduce)
+ }
  if(!p.digits)p.digits=new Map
  for(const [b,q] of p.digits)b.quaternion.copy(q)
  const {action:k,elapsed:t}=p
@@ -646,7 +679,7 @@ function wishStar(world){
    for(const [n,c] of [[0,'#ffffdd'],[.26,'#ffde7399'],[.6,'#ffbd402b'],[1,'#ffaf2000']])g.addColorStop(n,c)
    ctx.fillStyle=g;ctx.fillRect(0,0,128,128)
   })
-  tree.aura=d1(tree.group,new To(1,1),new Hr({map,transparent:true,depthWrite:false,blending:2}),-.77,2.395,-.255)
+  tree.aura=d1(tree.group,new To(1,1),new Hr({map,transparent:true,depthWrite:false,blending:2}),...tree.layout.star)
  }
  tree.aura.visible=true
  tree.aura.quaternion.copy(world.camera.quaternion)
@@ -659,7 +692,7 @@ function wishStar(world){
 function recordLamp(branch,material,x,y,z){
  const lamp=p1(branch,material,x,y,z,.027,.03,.027)
  const points=branch.parent.userData.lamps??=[]
- points.push(...lamp.position.clone().add(branch.position).toArray())
+ points.push(...lamp.position.clone().multiply(branch.scale).add(branch.position).toArray())
 }
 function sceneLight(world,key){
  const base=S1[key]
@@ -704,28 +737,33 @@ function buildGarland(tree){
 // Fill small gaps between branches without stealing touches from objects in front.
 function nearPine(world,hit){
  const ray=world.ray.ray
- const point=new K()
+ const point=new K(),tree=world.miniature.layout.tree
  for(let i=0;i<11;i++){
-  point.set(-.77,.58+i*.18,-.26)
+  point.set(tree.x,.145+(.435+i*.18)*tree.scale,tree.z)
   world.miniature.fir.localToWorld(point)
-  const radius=.59-i*.045
+  const radius=(.59-i*.045)*tree.scale
   if(hit&&ray.origin.distanceTo(point)-radius>hit.distance)continue
   if(ray.distanceSqToPoint(point)<radius*radius)return true
  }
  return false
 }
 // All user-initiated moves, including camera replay and touch shortcuts.
-function selectMove(world,key,loop=false,side='left'){
+function selectMove(world,key,loop=false,side='left',keepPosition=false){
  const p=world?.poses
  if(!p||world.photoFrozen)return
- if(!world.companion&&p.roam){p.roam.first=false;parkRoam(p,true)}
+ if(frontMoves().includes(key))return requestFront(world,key,true)
+ p.pendingFront=null
+ p.pendingGift=false
+ const leavingSeat=p.stroll?.visit?.seated&&p.action==='sit'
+ if(p.stroll)endStroll(p,leavingSeat) // Preserve sitting bones for the crossfade.
+ if(!world.companion&&p.roam){p.roam.first=false;parkRoam(p,!keepPosition)}
  if(p.manualPose){releaseJointPose(p);world.refreshPoseEditor()}
  p.egg=null
  const rising=p.action==='sit'&&!world.parcel&&key!=='unwrap'
  const pose={age:0,duration:rising?.48:.30,ankle:ankleLevel(p),bones:new Map(),position:p.placement.position.clone(),rotation:p.placement.quaternion.clone()}
  for(const {node} of p.bones.values())pose.bones.set(node,node.quaternion.clone())
  for(const node of p.digits?.keys()||[])pose.bones.set(node,node.quaternion.clone())
- const keepSeat=key==='unwrap'&&p.action==='sit'
+ const keepSeat=key==='unwrap'&&p.action==='sit'&&!leavingSeat
  finishWish(world,false)
  cancelGift(world,key!=='unwrap')
  p.blend=null
@@ -780,11 +818,11 @@ function finishWish(world,complete){
  if(!cue)return
  world.wishLights=null
  if(!cue.manualRoom){
-  world.roomOff=complete?false:cue.roomOff
+  world.roomOff=complete&&!cue.automatic?false:cue.roomOff
   world.setLight(world.light,world.snow.reduced)
  }
  if(!cue.manualTree)world.garlandOn=complete||cue.treeOn
- if(complete)rememberLamps(world)
+ if(complete&&!cue.automatic)rememberLamps(world)
  syncLamps()
 }
 function beginWishLights(world){

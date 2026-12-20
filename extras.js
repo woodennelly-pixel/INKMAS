@@ -176,7 +176,7 @@ function photoZoom(world){
 // The star shares the tree's single tap. Only defer taps on the star.
 function starHit(w,x,y){
  const r=w.canvas.getBoundingClientRect()
- const tip=w.miniature.group.localToWorld(new K(-.77,2.395,-.255))
+ const tip=w.miniature.group.localToWorld(new K(...w.miniature.layout.star))
  const dist=tip.distanceTo(w.camera.position)
  tip.project(w.camera)
  return tip.z<1&&Math.hypot(x-r.left-r.width*(1+tip.x)/2,y-r.top-r.height*(1-tip.y)/2)<Math.max(21,.17*r.height*w.camera.projectionMatrix.elements[5]/(2*dist))
@@ -252,12 +252,12 @@ function buildFireworks(w){
  geo.setAttribute('tone',new X(new Float32Array(tones),1))
  const points=new Xi(geo,new zo({
   transparent:true,depthWrite:false,blending:2,premultipliedAlpha:true,
-  uniforms:{giftShow:{value:0},age:{value:0},pixels:{value:1},calm:{value:0},ink:{value:new K()}},
+  uniforms:{starOrigin:{value:new K(...w.miniature.layout.star)},giftShow:{value:0},age:{value:0},pixels:{value:1},calm:{value:0},ink:{value:new K()}},
   vertexShader:`
    attribute vec4 flight;
    attribute float tone;
    uniform float age,pixels,calm,giftShow;
-   uniform vec3 ink;
+   uniform vec3 ink,starOrigin;
    varying vec3 glow;
    void main(){
     float j=flight.w, a=flight.y, span=flight.z;
@@ -270,7 +270,7 @@ function buildFireworks(w){
     }
     if(span<0.){
      if(t<0.||t>.63||calm>.5)f=0.;
-     p=mix(mix(vec3(-.77,2.395,-.255),vec3(0.,1.18,.8),giftShow),p,clamp(t/.63,0.,1.));
+     p=mix(mix(starOrigin,vec3(0.,1.18,.8),giftShow),p,clamp(t/.63,0.,1.));
      p.y+=.34*sin(clamp(t/.63,0.,1.)*3.14159);
     }else{
      t-=.63;
@@ -309,18 +309,602 @@ function stepFireworks(w,dt){
 }
 
 // Advance only during visible animation frames, never catch up after a hidden tab.
-// Snowfield in miniature coordinates. Expand each prop by the walking clearance.
-function snowPathClear(x,z,X,Z){
- const dx=X-x,dz=Z-z
- if(Math.max(Math.hypot(x,z),Math.hypot(X,Z))>1.26||Math.min(z,Z)<.39)return false
- for(const [a,b,r] of [[-.77,-.26,.94],[-.18,-1.04,.69],[-.97,.62,.55],[-1.22,.29,.51],[-.71,.71,.46],[.96,.51,.53]]){
-  const t=Math.max(0,Math.min(1,((a-x)*dx+(b-z)*dz)/(dx*dx+dz*dz||1)))
-  if(Math.hypot(x+t*dx-a,z+t*dz-b)<r)return false
+// Give a scheduled visit a clear approach; ordinary walks fill the gaps.
+function planActivity(w){
+ const p=w.poses,nav=p?.navigation
+ if(!nav||p.stroll||p.manualPose||p.blend||p.queued||p.action!=='idle')return false
+ const {offsetX,offsetZ}=nav
+ nav.walksBeforeVisit??=Math.random()<.7?0:1
+ if(!nav.walksBeforeVisit&&!w.snow.reduced&&!w.starTimer&&!p.egg){
+  nav.azimuth=w.orbit.getAzimuthalAngle()
+  const stop=chooseVisitTarget(nav,p.initialX-offsetX,p.initialZ-offsetZ,w.garlandOn)
+  if(stop&&planVisit(w,stop))return true
  }
- // Cabin front is rotated towards the path.
- return Math.min(z-.28*x,Z-.28*X)>.29
+ if(!planStroll(p))return false
+ nav.walksBeforeVisit=Math.max(0,nav.walksBeforeVisit-1)
+ return true
 }
-function planStroll(p,d){
+
+function planVisit(w,stop,direct=false){
+ const p=w.poses,nav=p.navigation
+ if(!planStroll(p,{x:stop.x+nav.offsetX,z:stop.z+nav.offsetZ}))return false
+ const yaw=stop.yaw*(stop.kind==='pickup'||stop.id==='front'?1:.83)
+ const s=p.stroll,delta=yaw-s.yaw
+ const angle=Math.atan2(Math.sin(delta),Math.cos(delta))
+ s.direct=direct
+ s.visit={world:w,id:stop.id,kind:stop.kind,yaw,headYaw:stop.yaw-yaw,angle,arrival:.3*Math.ceil(Math.abs(angle)/.72)}
+ nav.walksBeforeVisit=1+Math.floor(Math.random()*2)
+ return true
+}
+// Both menus share the same choices. These visits own the walk and the return.
+function frontMoves(){return ['meet','peer','hello','highFive']}
+function selectableMoves(){return [...Bd,'unwrap',...frontMoves()]}
+function appendMoveButton(button,key){
+ const list=document.getElementById('action-list')
+ if(!frontMoves().includes(key))return list.append(button)
+ let group=list.querySelector('.front-moves')
+ if(!group){
+  group=document.createElement('div')
+  group.className='front-moves'
+  list.append(group)
+ }
+ group.append(button)
+}
+function frontAction(p){
+ const visit=p?.stroll?.visit
+ return p?.pendingFront||(visit?.id==='front'?visit.kind:null)
+}
+function requestFront(w,kind,replay=false){
+ const p=w.poses
+ if(!p?.navigation||w.photoFrozen||w.mist?.active||(!replay&&frontAction(p)))return
+ // Stand up and finish the pose transition before starting the approach.
+ selectMove(w,'idle',false,'left',true)
+ p.pendingFront=kind
+ if(!w.companion){
+  p.roam??={wait:10,first:false}
+  p.roam.away=true
+ }
+ w.onActionChange?.()
+}
+function approachFront(w){
+ const p=w.poses
+ if(p.blend||w.photoFrozen||document.hidden)return
+ const kind=p.pendingFront
+ p.pendingFront=null
+ const {layout,offsetX,offsetZ}=p.navigation
+ const x=p.initialX-offsetX,z=p.initialZ-offsetZ
+ const stop=frontStop(layout,x,z,w.orbit.getAzimuthalAngle())
+ if(stop&&planVisit(w,{...stop,id:'front',kind},true)){
+  const s=p.stroll
+  s.visit.fromPhoto=w.photoMode
+  // Replaying at the glass should not make the character march in place.
+  if(Math.hypot(x-stop.x,z-stop.z)<.025)s.time=s.turns*.30+s.steps*.39
+ }
+ w.onActionChange?.()
+}
+function requestGreenGift(w){
+ const p=w.poses
+ if(!p?.navigation||p.pendingGift||p.stroll?.direct||w.parcel||w.photoMode||w.mist?.active)return
+ selectMove(w,'idle',false,'left',true)
+ p.pendingGift=true
+ if(!w.companion){
+  p.roam??={wait:10,first:false}
+  p.roam.away=true
+ }
+}
+function approachGreenGift(w){
+ const p=w.poses
+ if(p.blend||p.stroll)return
+ p.pendingGift=false
+ const {layout,home,offsetX,offsetZ}=p.navigation
+ const stop=sceneStop(layout,'giftRight')
+ if(!stop)return
+ const x=p.initialX-offsetX,z=p.initialZ-offsetZ
+ if(scenePathClear(layout.floor,x,z,stop.x,stop.z)){
+  planVisit(w,{...stop,id:'giftRight',kind:'pickup'},true)
+ }else if(scenePathClear(layout.floor,x,z,layout.spawn.x,layout.spawn.z)&&planStroll(p,home)){
+  p.pendingGift=p.stroll.direct=true
+ }
+}
+// The seat uses the normal sit animation, including its one-second rise.
+// Estimate the thickness beneath the thigh from hip spacing, then tilt the
+// extended legs to keep the heels on the sloping snow.
+function groundSnowSeat(p,s,w){
+ const v=s.visit
+ if(!v.support){
+  const joint=k=>p.bones.get(k).node.getWorldPosition(new K())
+  const left=joint('leftUpperLeg'),right=joint('rightUpperLeg')
+  const hips=p.vrm.humanoid.getNormalizedBoneNode('hips')?.getWorldPosition(new K())
+  const width=left.distanceTo(right)
+  const drop=hips?Math.max(0,hips.y-left.y):0
+  const lift=U.clamp(width*.61-drop*.55,.015,s.length*.34)
+  const heel=U.clamp(.039*s.length+.25*drop,.012,.047)
+  v.support={lift,tilt:Math.asin(U.clamp((lift-heel)/s.length,-.3,.4))}
+ }
+ const {lift,tilt}=v.support
+ p.placement.position.y+=lift*w
+ for(const side of ['left','right']){
+  p.bones.get(side+'UpperLeg').node.rotateX(tilt*w)
+  p.bones.get(side+'Foot').node.rotateX(-tilt*w)
+ }
+}
+// One reusable flake shares the scene camera and depth buffer with the hands.
+function palmSnowflake(p,v,t,active){
+ const w=v.world
+ const opacity=Ud((t-1.35)/.55)*Ud((6.95-t)/.85)*active
+ if(!opacity){
+  if(w.palmSnow)w.palmSnow.visible=false
+  return
+ }
+ if(!w.palmSnow){
+  const map=c1(96,96,c=>{
+   c.translate(48,48)
+   c.strokeStyle='#fff';c.lineCap='round';c.lineWidth=6
+   c.shadowBlur=8;c.shadowColor='#adf0ff'
+   c.beginPath()
+   for(let i=0;i<6;i++){
+    c.moveTo(0,0);c.lineTo(0,37)
+    c.moveTo(-10,27);c.lineTo(0,18);c.lineTo(10,27)
+    c.rotate(Math.PI/3)
+   }
+   c.stroke()
+  })
+  w.palmSnow=d1(w.scene,new To(.097,.097),new Hr({map,transparent:true,depthWrite:false}),0,0,0)
+ }
+ const flake=w.palmSnow,hand=v.side>0?'left':'right'
+ const point=palmPoint(p,hand)
+ if(!point){flake.visible=false;return}
+ const fall=U.clamp((t-1.35)/4.28,0,1),drift=1-fall
+ const target=Ud((t-2.6)/1.65)
+ const pos=flake.position
+ pos.set(p.initialX+.35*v.side,.52,p.initialZ+.34).lerp(point,target)
+ pos.x+=v.side*.21*drift*Math.sin(t*2.34)
+ pos.y+=.046+1.06*drift
+ pos.z+=.12*drift
+ flake.visible=true
+ flake.quaternion.copy(w.camera.quaternion)
+ flake.rotateZ(2.8*fall)
+ flake.scale.setScalar(.25+.75*opacity)
+ flake.material.opacity=opacity
+}
+// Plant the wrist outside the hip. A forward-pointing palm can run
+// all the way into the boots on avatars with long fingers.
+function seatedArm(p,k,j,weight,catching,stretch){
+ if(!weight)return
+ const shoulder=p.bones.get(k+'UpperArm')?.node
+ const elbow=p.bones.get(k+'LowerArm')?.node
+ const wrist=p.bones.get(k+'Hand')?.node
+ if(!shoulder||!elbow||!wrist)return
+ const a=shoulder.getWorldPosition(new K()),b=elbow.getWorldPosition(new K())
+ const length=a.distanceTo(b)+b.distanceTo(wrist.getWorldPosition(new K()))
+ if(length<.02)return
+ const mitten=!p.vrm.humanoid.getNormalizedBoneNode(k+'MiddleProximal')
+ const surface=.028+.143*Math.sqrt(Math.max(0,1-(a.x*a.x+a.z*a.z)/1.83**2))
+ const wristHeight=surface+length*(mitten?.166:.196)
+ const drop=U.clamp((a.y-wristHeight)/length,.68,.885)
+ const spread=Math.sqrt(1-drop*drop)
+ const upper=new K(j*spread*.95,-drop,-.2).normalize()
+ const lower=new K(j*spread,-drop,.13).normalize()
+ const tip=new K(j*.78,-.09,.6).normalize()
+ const back=new K(0,1,0)
+ const reach=catching||stretch
+ if(!reach){
+  aimArm(p,k,upper.toArray(),lower.toArray(),tip.toArray(),weight,-Math.PI/2)
+  return
+ }
+ // Lift clear of the snow before turning through thumb-up. Keep the elbow
+ // out to the side while the fingers move past the knee.
+ const arch=4*reach*(1-reach)
+ if(catching){
+  upper.lerp(new K(j*.57,-.32,.77),reach)
+  upper.x+=j*.24*arch
+  upper.y+=.21*arch
+  lower.lerp(new K(j*.02,.39,.92),reach)
+  lower.z+=.30*arch
+  lower.y+=.21*arch
+  lower.x+=j*.19*arch
+  tip.lerp(new K(-j*.095,.13,.99),reach)
+  tip.y+=.055*arch
+ }else{
+  upper.lerp(new K(j*.62,.8,.15),reach)
+  lower.lerp(new K(j*.19,.96,.22),reach)
+  tip.lerp(new K(j*.3,.91,.15),reach)
+  upper.x+=j*.46*arch
+  lower.x+=j*.52*arch
+  tip.x+=j*.51*arch
+  back.lerp(new K(0,0,-1),reach)
+ }
+ upper.normalize();lower.normalize();tip.normalize()
+ const axis=new K(j,0,0),x=tip.clone().multiplyScalar(j)
+ const z=new K().crossVectors(x,back).normalize()
+ const handQ=new G().setFromRotationMatrix(new J().makeBasis(x,new K().crossVectors(z,x),z))
+ const localX=new K(1,0,0)
+ const roll=catching?-Math.PI*U.clamp((reach-.08)/.91,0,1):0
+ handQ.multiply(new G().setFromAxisAngle(localX,roll))
+ // Transport the hand frame back up the arm. Share axial rotation across
+ // the shoulder and forearm, leaving the wrist free to bend without winding up.
+ const upperQ=new G().setFromUnitVectors(axis,upper)
+ const foreQ=new G().setFromUnitVectors(axis,lower)
+ const neutral=new G().setFromUnitVectors(lower,tip).multiply(foreQ)
+ const relative=neutral.invert().multiply(handQ)
+ // Unwrap about the intended roll, not zero. The two hands have mirrored
+ // X axes, so both follow the same local rotation through the half-turn.
+ const offset=2*Math.atan2(relative.x,relative.w)-roll
+ const turn=(roll+Math.atan2(Math.sin(offset),Math.cos(offset)))*Ud(reach/.32)
+ upperQ.multiply(new G().setFromAxisAngle(localX,turn*.38))
+ foreQ.multiply(new G().setFromAxisAngle(localX,turn*.92))
+ for(const [node,q] of [[shoulder,upperQ],[elbow,foreQ],[wrist,handQ]]){
+  const parent=node.parent.getWorldQuaternion(new G())
+  node.quaternion.copy(parent.invert().multiply(q))
+ }
+ fingers(p,k,catching?.7*reach:reach,false,true)
+}
+function snowSeatPose(p,s,age){
+ const v=s.visit
+ if(!v.seated){
+  if(age<.32)return
+  v.seated=true
+  v.until=v.kind==='sitQuiet'?15+15*Math.random():v.kind==='snowWatch'?13:17
+  v.side=Math.random()<.5?1:-1
+  v.catch=v.kind==='snowWatch'&&Math.random()<.72
+  p.play('sit')
+  v.world.onActionChange?.()
+  return
+ }
+ if(p.action!=='sit'){
+  endStroll(p)
+  v.world.onActionChange?.()
+  return
+ }
+ const elapsed=v.time=Math.max(0,age-1.32)
+ if(v.wake&&v.fadeAt==null){
+  v.fadeAt=elapsed
+  // Let a raised palm unwind before rising, even if tapped mid-turn.
+  v.fadeDuration=.48+.97*(v.armReach||0)
+ }
+ const t=v.fadeAt??elapsed
+ const fade=v.wake?1-Ud((elapsed-v.fadeAt)/v.fadeDuration):1
+ const sit=Ud(p.elapsed)*Ud(Hd.sit-p.elapsed)
+ groundSnowSeat(p,s,sit)
+ const active=sit*fade
+ const sigh=Math.sin(t*1.55)
+ const head=p.bones.get('head')?.node,spine=p.bones.get('spine')?.node
+ const cue=(a,b,c,d)=>Ud((t-a)/(b-a))*Ud((d-t)/(d-c))*active
+ const watching=v.kind==='snowWatch',rest=v.kind==='snowRest'
+ const lift=watching?cue(.45,2,7.2,9.6):0
+ const palm=v.catch?cue(2.55,4.15,7,8.65):0
+ const sleep=rest?cue(.7,2.5,11,12.55):0
+ const stretch=rest?cue(12.3,13.75,15,16.65):0
+ v.armReach=palm||stretch
+ const drift=lift*Math.sin((t-1.7)*1.14)
+ const glance=.26*cue(1,2,3.2,4.4)-.32*cue(6,7.3,9,10.5)+.2*cue(11.75,12.7,13.3,14.5)
+ const gaze=rest?0:v.side*(watching?.14*lift+.15*palm+.08*drift:glance)
+ const nod=rest?(.11*Wd(t,4,5.85)+.16*Wd(t,8.65,10.9))*sleep:0
+ v.close=watching?cue(8.3,9.8,11.1,12.4):sleep+stretch
+ v.smile=watching?cue(6.7,9,11.4,12.75):stretch
+ spine?.rotateX(.018*sigh*active+.22*sleep-.065*stretch)
+ spine?.rotateY(gaze*.25)
+ head?.rotateX(-.41*lift+.18*palm+.045*drift+.25*sleep+nod-.18*stretch)
+ head?.rotateY(gaze)
+ head?.rotateZ(-.055*lift+.075*sleep+.012*sigh*active)
+ // Keep the palms beside the thighs, even on short-legged avatars.
+ for(const j of [-1,1]){
+  const k=j>0?'left':'right'
+  seatedArm(p,k,j,sit*Ud(sit/.9),j===v.side?palm:0,stretch)
+ }
+ if(watching){
+  if(v.catch)palmSnowflake(p,v,t,active)
+  const eyes=faceCache.get(p.vrm.scene)?.eyes
+  if(eyes&&!v.world.finger?.following){
+   const follow=Ud((t-2.3)/3.35)
+   eyes.gaze.value.set(-v.side*(.027*lift+.018*drift),lift*(-.026+.054*follow))
+  }
+ }
+ if(!p.queued&&(t>=v.until||v.wake&&fade===0))p.play('idle')
+}
+function snowSeatHit(w,x,y){
+ if(!w.poses?.stroll?.visit?.seated||w.photoMode||w.mist?.active)return false
+ return visibleAvatarAt(w,x,y)
+}
+function visibleAvatarAt(w,x,y){
+ const r=w.canvas.getBoundingClientRect()
+ w.ray.setFromCamera(new W(2*(x-r.left)/r.width-1,1-2*(y-r.top)/r.height),w.camera)
+ const hit=w.ray.intersectObjects([w.miniature.group,w.placement],true).find(h=>h.object.visible)
+ for(let node=hit?.object;node;node=node.parent)if(node===w.placement)return true
+ return false
+}
+
+function centreVisitPose(p,s,age){
+ const v=s.visit
+ v.pitch=0
+ p.placement.rotation.y=0
+ if(v.kind!=='stretch'){
+  if(age>=.25){
+   endStroll(p)
+   p.play(v.kind,false)
+   v.world.onActionChange?.()
+  }
+  return
+ }
+ if(age>=4.5){endStroll(p);return}
+ const w=v.stretch=Ud((age-.25)/1.12)*Ud((4.5-age)/1.1)
+ const reach=Ud((age-.7)/.96)*Ud((4.06-age)/.76)
+ const sway=Math.sin((age-1.45)*2.7)*reach
+ p.bones.get('spine')?.node.rotateX(-.14*w)
+ p.bones.get('spine')?.node.rotateZ(.08*sway)
+ p.bones.get('head')?.node.rotateX(-.12*w)
+ for(const j of [-1,1]){
+  const k=j>0?'left':'right'
+  aimArm(p,k,[j*(.96-.44*reach),.08+.79*reach,.21],[j*(.64-.52*reach),.75,.18],[j*.22,.95,.17],w)
+  fingers(p,k,w,false,true)
+ }
+}
+
+// Only the front pane gets brighter. The room switch, roof bulbs and other
+// windows use a shared material and must retain their current lighting.
+function cabinGlow(w,amount){
+ const m=w.miniature
+ if(!m.windowGlow&&amount>0){
+  const {cabin,windowPoint}=m.layout
+  const g=new En()
+  g.position.set(windowPoint.x,windowPoint.y,windowPoint.z)
+  g.rotation.y=cabin.yaw
+  const pane=d1(g,new To(.278,.508),new Hr({color:'#ffbe59',transparent:true,depthWrite:false}),0,0,.009)
+  const map=c1(128,128,ctx=>{
+   const gradient=ctx.createRadialGradient(64,64,0,64,64,64)
+   for(const [r,c] of [[0,'#fff9cc'],[.27,'#ffce6ed9'],[.58,'#ff933451'],[1,'#ff771400']])gradient.addColorStop(r,c)
+   ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128)
+  })
+  const halo=d1(g,new To(.96,1.18),new Hr({map,transparent:true,blending:2,depthWrite:false}),0,0,.046)
+  const reflection=d1(g,new To(.83,1.02),new Hr({map,transparent:true,blending:2,depthWrite:false}),0,m.layout.spawn.y-windowPoint.y+.003,.34)
+  reflection.rotation.x=-Math.PI/2
+  for(const mesh of [pane,halo,reflection])mesh.raycast=()=>{}
+  m.group.add(g)
+  m.windowGlow={g,pane,halo,reflection}
+ }
+ if(!m.windowGlow)return
+ const {g,pane,halo,reflection}=m.windowGlow
+ g.visible=amount>0
+ pane.material.opacity=amount*.87
+ halo.material.opacity=amount*.74
+ reflection.material.opacity=amount*.48
+}
+function windowVisitPose(p,s,age){
+ const v=s.visit,w=v.world,head=p.bones.get('head')?.node
+ const {layout,offsetX,offsetZ}=p.navigation
+ const target=layout.windowPoint,bright=v.kind==='warmWindow'
+ if(v.pitch==null){
+  const height=head?.getWorldPosition(p.footPoint).y??1.3
+  const distance=Math.hypot(target.x-s.X+offsetX,target.z-s.Z+offsetZ)
+  v.pitch=U.clamp(Math.atan2(height-target.y,distance)*.57,.16,.45)
+  v.tilt=Math.random()<.5?-.15:.15
+ }
+ const leaveAt=bright?5.35:4.35
+ const gaze=Ud(age/.76)*Ud((leaveAt-age)/.85)
+ const curious=Ud((age-.56)/.78)*Ud((leaveAt-age-.48)/1.05)
+ const lift=bright?Ud((age-1.72)/.52)*Ud((3.4-age)/.84):0
+ head?.rotateY(v.headYaw*gaze+.045*curious*Math.sin((age-1)*2.25))
+ head?.rotateX(v.pitch*gaze-.11*lift)
+ head?.rotateZ(v.tilt*curious)
+ p.bones.get('spine')?.node.rotateX(.095*curious-.035*lift)
+ if(bright) cabinGlow(w,Ud((age-1.45)/.86)*Ud((leaveAt-age)/1.18))
+ if(age>=leaveAt)v.returnAt=age
+}
+
+// Motion is evaluated facing forward, then rotated as a unit. This also
+// keeps the two palms aligned when the avatar bows towards the tree.
+function treeVisitPose(p,s,age){
+ const v=s.visit,w=v.world
+ const {star}=p.navigation.layout
+ const head=p.bones.get('head')?.node
+ if(v.pitch==null){
+  const y=head?.getWorldPosition(p.footPoint).y??1.3
+  v.pitch=U.clamp(Math.atan2(star[1]-y,Math.hypot(star[0]-s.X,star[2]-s.Z))*.66,.24,.53)
+ }
+ if(!v.started&&age>=1.45){
+  v.started=true
+  if(v.kind==='wish'){
+   p.play('wish')
+   beginWishLights(w)
+   w.wishLights.automatic=true
+  }else if(v.kind==='light'&&!w.garlandOn){
+   w.garlandOn=true
+   syncLamps()
+  }
+ }
+ const wishing=v.kind==='wish'
+ const leaveAt=wishing?1.45+Hd.wish+1.5:v.kind==='light'?5.3:3.9
+ const rise=Ud(age/.75)*Ud((leaveAt-age)/.8)
+ const gaze=wishing?rise*(1-Ud((age-.88)/.57)+Ud((age-1.45-Hd.wish)/.7)):rise
+ head?.rotateY(v.headYaw*gaze)
+ head?.rotateX(-v.pitch*gaze)
+ head?.rotateZ(.055*Math.sin(age*1.7)*gaze)
+ p.bones.get('spine')?.node.rotateX(-.055*gaze)
+ if(v.kind==='light'){
+  const reach=Ud((age-.55)/.9)*Ud((2.85-age)/1.05)
+  if(reach>0){
+   aimArm(p,'left',[.32,-.39,.86],[-.18,.57,.81],[-.08,.66,.75],reach)
+   fingers(p,'left',reach,false,true)
+  }
+ }
+ // The wish animation can advance more slowly than the running clock.
+ if(age>=leaveAt&&p.action==='idle')v.returnAt=age
+}
+// Visits at the rim use the same curved snow surface as the sitting poses.
+function frontSnowDrop(p){
+ const n=p.navigation,r=Math.hypot(p.initialX-n.offsetX,p.initialZ-n.offsetZ)
+ return .059*Ud((r-n.layout.floor.walkRadius)/(n.layout.stops.front.z-n.layout.floor.walkRadius))
+}
+// Only classify short taps. Keep the original pick result for gaze, petting and drawing.
+function tapTarget(w,x,y){
+ const hit=w.pick(x,y),p=w.poses
+ if((hit!=='avatar'&&hit!=='desk')||!p?.navigation||p.manualPose||w.parcel||w.photoMode||w.mist?.active)return hit
+ const bone=name=>p.vrm.humanoid.getNormalizedBoneNode(name)?.getWorldPosition(new K())
+ const chest=bone('spine'),head=bone('head')
+ if(!chest||!head)return hit
+ chest.lerp(head,.34)
+ const r=w.canvas.getBoundingClientRect(),cam=w.camera
+ const radius=Math.max(12,.075*r.height*cam.projectionMatrix.elements[5]/chest.distanceTo(cam.position))
+ chest.project(cam)
+ if(Math.hypot(x-r.left-(1+chest.x)*r.width/2,y-r.top-(1-chest.y)*r.height/2)>radius)return hit
+ if(hit==='desk'&&(!visibleAvatarAt(w,x,y)||handHit(w,x,y)))return hit
+ return 'inviteFront'
+}
+function palmInteractive(w,v){
+ return !w.photoFrozen&&(!w.photoMode||v.fromPhoto)&&!w.mist?.active
+}
+function frontPalmHit(w,x,y){
+ const p=w.poses,v=p?.stroll?.visit
+ if(!v?.atGlass||v.stage!=='highFive'||v.returnAt!=null||!palmInteractive(w,v))return false
+ const pt=palmPoint(p,v.hand)
+ if(!pt)return false
+ const rect=w.canvas.getBoundingClientRect()
+ const radius=Math.max(23,rect.height*w.camera.projectionMatrix.elements[5]*.078/pt.distanceTo(w.camera.position))
+ pt.project(w.camera)
+ return pt.z<1&&Math.hypot(x-rect.left-(1+pt.x)*rect.width/2,y-rect.top-(1-pt.y)*rect.height/2)<=radius
+}
+function tapFrontPalm(w){
+ const v=w.poses?.stroll?.visit
+ if(!v?.ready||v.hitAt!=null||!palmInteractive(w,v))return
+ v.hitAt=v.age
+ v.ready=false
+}
+function makePalmLight(w){
+ const map=c1(256,256,c=>{
+  c.translate(128,128)
+  c.strokeStyle='#fff6b4';c.lineWidth=6
+  c.shadowColor='#ffc248';c.shadowBlur=22
+  c.beginPath();c.arc(0,0,96,0,Math.PI*2);c.stroke();c.stroke()
+ })
+ const twinkle=c1(96,96,c=>{
+  c.translate(48,48);c.fillStyle='#fff8ca';c.shadowColor='#ffae2c';c.shadowBlur=11
+  c.beginPath();c.moveTo(0,-44)
+  for(let i=0;i<4;i++){c.quadraticCurveTo(5,-5,44,0);c.rotate(Math.PI/2)}
+  c.closePath();c.fill();c.fill()
+ })
+ const root=new En;w.scene.add(root)
+ const sprite=(texture,size)=>{
+  const m=d1(root,new To(size,size),new Hr({map:texture,transparent:true,depthWrite:false}),0,0,0)
+  m.renderOrder=14
+  return m
+ }
+ return {root,ring:sprite(map,.35),stars:Array.from({length:12},()=>sprite(twinkle,.088))}
+}
+function hidePalmLight(w){if(w.palmLight)w.palmLight.root.visible=false}
+function frontSparkle(w,p,v,impact){
+ if(!v.ready&&(impact<0||impact>1.08)){hidePalmLight(w);return}
+ const point=palmPoint(p,v.hand)
+ if(!point)return
+ const {root,ring,stars}=w.palmLight??=makePalmLight(w)
+ root.visible=true
+ root.position.copy(point)
+ root.quaternion.copy(w.camera.quaternion)
+ root.translateZ(.10)
+ const pulse=Math.sin(v.age*4.6)
+ ring.material.opacity=v.ready?.78+.19*pulse:1-Ud(impact/.48)
+ ring.scale.setScalar(v.ready?1+.075*pulse:1+1.4*Ud(impact/.48))
+ for(let i=0;i<stars.length;i++){
+  const m=stars[i]
+  m.visible=!v.ready||i<2
+  if(!m.visible)continue
+  const a=v.ready?v.age*1.5+i*Math.PI:i*2.4+.2
+  const t=U.clamp((impact-i*.009)/.96,0,1)
+  const r=v.ready?.132+.009*pulse:.05+(.25+.067*(i%4))*(1-(1-t)**3)
+  m.position.set(Math.cos(a)*r,Math.sin(a)*r-(v.ready?0:.12*t*t),0)
+  m.rotation.z=a*.3+t
+  m.scale.setScalar(v.ready?.8:1.42-.76*t)
+  m.material.opacity=v.ready?1:1-Ud((t-.32)/.68)
+ }
+}
+function frontVisitPose(p,s,age,dt){
+ const v=s.visit,w=v.world,cam=w.camera.position
+ const sequence=v.kind==='meet',peer=v.kind==='peer',five=v.kind==='highFive'||sequence
+ // Shift the high-five timing, keeping one continuous pose and one hand throughout.
+ const helloAt=sequence?2.15:0,reachAt=sequence?4.35:0
+ v.stage=sequence?(age<helloAt?'peer':age<reachAt?'hello':'highFive'):v.kind
+ if(!v.atGlass){
+  v.atGlass=true
+  v.pitch=0
+  v.axis=v.yaw
+  const offset=Math.sin(Math.atan2(cam.x-s.X,cam.z-s.Z)-v.axis)
+  v.sign=five&&Math.abs(offset)>.19?-Math.sign(offset):(Math.random()<.5?1:-1)
+  v.hand=v.sign>0?'left':'right'
+  const joint=name=>p.bones.get(v.hand+name)?.node.getWorldPosition(new K())
+  const arm=joint('UpperArm'),elbow=joint('LowerArm'),hand=joint('Hand')
+  const mitten=!p.vrm.humanoid.getNormalizedBoneNode(v.hand+'MiddleProximal')
+  const length=arm&&elbow&&hand?arm.distanceTo(elbow)+elbow.distanceTo(hand):.36
+  // A rounded mitten projects farther than an open hand at an oblique angle.
+  const room=C1-Math.hypot(s.X,s.Z)-length-(mitten?.085:.018)
+  v.lean=U.clamp(room/Math.max(.6,(arm?.y||1.05)-.17),.04,mitten?.255:.295)
+ }
+ v.age=age
+ const j=v.sign
+ const impact=v.hitAt==null?-1:age-v.hitAt
+ const end=five?(impact<0?reachAt+7.6:v.hitAt+2.45):peer?5.45:4.8
+ const ramp=(a,b)=>Ud((age-a)/(b-a))
+ const fade=Ud((end-age)/.85),active=ramp(0,.75)*fade
+ const reached=impact>=0
+ const bounce=reached?Wd(impact,0,.47):0
+ const joy=reached?Ud(impact/.23)*Ud((end-age)/1.02):0
+ const observe=sequence?1-ramp(helloAt-.3,helloAt+.65):Number(peer)
+ const extend=five?ramp(reachAt+.24,reachAt+1.37):0
+ const reach=extend*Ud((end-age-.54)/1.03)
+ const waveTime=age-helloAt
+ const waveEnd=sequence?2.44:3.46
+ const wave=Ud((waveTime-.72)/.58)*Ud((waveEnd-waveTime)/.6)*Math.sin((waveTime-1.25)*7.8)
+ const lift=Ud((waveTime-.24)/1.13)
+ const raise=peer?0:sequence?lift*Ud((end-age-.54)/1.03):five?reach:lift*Ud((end-age-.48)/.9)
+ v.ready=five&&!reached&&age>=reachAt+1.37&&age<end-1.57
+ const forward=Math.atan2(cam.x-s.X,cam.z-s.Z)
+ const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x))
+ const limit=five?.40:1.48
+ const goal=v.axis+U.clamp(wrap(forward-v.axis),-limit,limit)
+ v.yaw+=U.clamp(wrap(goal-v.yaw),-dt*1.9,dt*1.9)*active
+ const gaze=U.clamp(wrap(forward-v.yaw),-.66,.66)
+ const elevation=U.clamp(Math.atan2(cam.y-1.26,Math.hypot(cam.x-s.X,cam.z-s.Z)),-.1,.57)
+ const turn=sequence?j*(ramp(.28,1.03)-1.72*ramp(1.27,2.08)+.72*ramp(2.16,2.97)):
+  peer?j*(ramp(.55,1.5)-1.84*ramp(2.15,3.08)+.84*ramp(3.98,4.83)):0
+ const greeting=sequence?1-extend:Number(!five)
+ const lean=(.03+.075*observe)*active*greeting+v.lean*(1-.23*bounce)*reach
+ const bow=(.025+.145*observe)*active*greeting+.235*reach
+ v.smile=active*(1-.2*observe)
+ const blink=blinkEnabled?Math.max(Wd(age,1.56,1.78),Wd(age,1.93,2.15)):0
+ v.close=sequence?Math.max(blink,Wd(waveTime,1.15,2.24),joy):peer?blink:five?joy:Wd(age,2.69,4.65)
+ // Pose in the forward frame first. Tilt from the ankles, keeping the feet level.
+ const root=p.placement
+ const pivot=p.restingFootY*root.scale.y
+ root.rotation.set(lean,0,0)
+ root.position.y=p.initialY-frontSnowDrop(p)+pivot*(1-Math.cos(lean))
+ root.position.z=p.initialZ-pivot*Math.sin(lean)
+ for(const k of ['left','right'])p.turn(k+'Foot',-lean,0,0)
+ p.bones.get('spine')?.node.rotateX(bow)
+ const head=p.bones.get('head')?.node
+ head?.rotateX(-lean-bow-elevation*active+.087*bounce)
+ head?.rotateY(gaze*active+turn*.11)
+ head?.rotateZ(turn*.24+j*(.095*raise*greeting+.11*joy))
+ if(raise){
+  const mix=(a,b)=>U.lerp(a,b,1-greeting)
+  const upper=[j*mix(.87,.38),mix(-.28,-.18),mix(.48,.95)]
+  const lower=[j*mix(.19,.16),mix(.93,.34),mix(.3,.94)]
+  const tip=[j*(.09+.42*wave*greeting),.99,mix(.14,.04)]
+  aimArm(p,v.hand,upper,lower,tip,raise)
+  fingers(p,v.hand,raise*.9,false,true)
+ }
+ root.rotateOnWorldAxis(v.up??=new K(0,1,0),v.yaw)
+ root.position.x=p.initialX-pivot*Math.sin(lean)*Math.sin(v.yaw)
+ root.position.z=p.initialZ-pivot*Math.sin(lean)*Math.cos(v.yaw)
+ if(five)frontSparkle(w,p,v,impact)
+ if(age>=end){
+  hidePalmLight(w)
+  v.ready=false
+  v.returnAt=age
+ }
+}
+
+function planStroll(p,destination){
+ if(!p.navigation||p.stroll||p.manualPose||p.blend||p.queued||p.action!=='idle')return false
+ const target=destination||chooseWalkTarget(p)
+ if(!target)return false
  const x=p.initialX,z=p.initialZ
  const legs=[]
  for(const side of ['left','right']){
@@ -332,44 +916,87 @@ function planStroll(p,d){
   legs.push({side,a,b})
  }
  const length=Math.min(...legs.map(l=>l.a+l.b))
- for(let i=0;i<40;i++){
-  const home=i===39||(!i&&Math.random()<.3)
-  const X=home?d.home.x:Math.random()*1.22-.52,Z=home?d.home.z:.4+Math.random()*.84
-  const distance=Math.hypot(X-x,Z-z)
-  if(distance<.32||!snowPathClear(x,z,X,Z))continue
-  const yaw=Math.atan2(X-x,Z-z),steps=Math.max(3,Math.ceil(distance/(length*.34))+1)
-  const turns=Math.ceil(Math.abs(yaw)/.72)
-  p.stroll={x,z,X,Z,legs,length,yaw,steps,turns,time:0}
-  return true
- }
- return false
+ const {x:X,z:Z}=target
+ const distance=Math.hypot(X-x,Z-z)
+ const yaw=Math.atan2(X-x,Z-z),steps=Math.max(3,Math.ceil(distance/(length*.34))+1)
+ const turns=Math.ceil(Math.abs(yaw)/.72)
+ p.stroll={x,z,X,Z,legs,length,yaw,steps,turns,time:0}
+ return true
 }
-function endStroll(p){
+function endStroll(p,keepSeat=false){
  if(!p?.stroll)return
+ const v=p.stroll.visit
  p.stroll=null
+ if(v?.id==='front'){
+  hidePalmLight(v.world)
+  v.world.onActionChange?.()
+  p.placement.rotation.set(0,0,0)
+  p.placement.position.set(p.initialX,p.initialY,p.initialZ)
+ }
+ if(v?.id==='window')cabinGlow(v.world,0)
+ if(v?.seated&&v.world.palmSnow)v.world.palmSnow.visible=false
+ if(v?.seated&&keepSeat)return
+ if(v?.seated&&p.action==='sit'){
+  p.reset()
+  v.world.onActionChange?.()
+ }
+ if(v&&p.action==='wish'){
+  finishWish(v.world,false)
+  p.reset()
+  v.world.onActionChange?.()
+ }
  p.placement.rotation.y=0
  for(const side of ['left','right'])for(const k of ['UpperLeg','LowerLeg','Foot'])p.turn(side+k,0,0,0)
 }
 function animateStroll(p,dt){
  const s=p.stroll
  if(!s)return
- if(p.action!=='idle'){endStroll(p);return}
+ const v=s.visit
+ if(!v?.seated&&p.action!=='idle'&&!(v?.started&&v.kind==='wish'&&p.action==='wish')){endStroll(p);return}
  const {legs,length,x,z,X,Z,yaw,steps,turns}=s
  const turnTime=turns*.30,walkTime=steps*.39
  const t=s.time+=Math.min(.09,dt)
  const clamp=v=>Math.min(1,Math.max(0,v)),ease=v=>v*v*(3-2*v)
  const progress=clamp((t-turnTime)/walkTime)
- const turn=turnTime?ease(clamp(t/turnTime))-ease(clamp((t-turnTime-walkTime)/turnTime)):0
- p.placement.rotation.y=yaw*turn
+ const after=t-turnTime-walkTime
+ let turn=yaw*(turnTime?ease(clamp(t/turnTime)):1)
+ let finish=turnTime
+ if(v&&after>=0){
+  const age=after-v.arrival
+  if(age<0)turn+=v.angle*ease(clamp(after/v.arrival))
+  else if(v.returnAt==null){
+   if(v.pitch==null){
+    p.navigation.lastStop=v.id
+    p.navigation.lastVisit=v.kind
+    if(v.id==='tree')p.navigation.lastTreeAction=v.kind
+    if(v.id==='snow')p.navigation.lastSnowAction=v.kind
+    if(v.id==='front')p.navigation.lastFrontAction=v.kind
+   }
+   if(v.id==='snow'){v.pitch=0;snowSeatPose(p,s,age);return}
+   if(v.id==='front'){frontVisitPose(p,s,age,dt);return}
+   if(v.id==='centre'){centreVisitPose(p,s,age);return}
+   if(v.id==='window')windowVisitPose(p,s,age)
+   else if(v.id.startsWith('gift'))floorGiftVisit(p,s,age)
+   else treeVisitPose(p,s,age)
+   p.placement.rotation.y=v.yaw
+   return
+  }else{
+   const duration=.30*Math.max(1,Math.ceil(Math.abs(v.yaw)/.72))
+   finish=v.arrival+v.returnAt+duration
+   turn=v.yaw*(1-ease(clamp((age-v.returnAt)/duration)))
+  }
+ }else if(after>=0&&turnTime)turn-=yaw*ease(clamp(after/turnTime))
+ p.placement.rotation.y=turn
  const u=progress*steps,step=Math.min(steps-1,Math.floor(u)),f=u-step
  // Start and finish with half strides. The support foot stays at its landing point.
  const stride=Math.hypot(X-x,Z-z)/(steps-1)
  const center=step===0?.5*f*f:step===steps-1?step-.5+f-.5*f*f:u-.5
  const ratio=center/(steps-1)
- p.placement.position.x=p.initialX=x+(X-x)*ratio
- p.placement.position.z=p.initialZ=z+(Z-z)*ratio
+ p.placement.position.x=p.initialX=progress===1?X:x+(X-x)*ratio
+ p.placement.position.z=p.initialZ=progress===1?Z:z+(Z-z)*ratio
+ p.placement.position.y-=frontSnowDrop(p)
  const walking=t>=turnTime&&t<turnTime+walkTime
- const beat=walking?u:t<turnTime?t/.30:(t-turnTime-walkTime)/.30+steps
+ const beat=walking?u:t<turnTime?t/.30:(after-(v?.returnAt!=null?v.arrival+v.returnAt:0))/.30+steps
  const wave=Math.sin(Math.PI*beat)
  const drop=walking?length*(.009*Math.sin(Math.PI*progress)+.022*Math.cos(Math.PI*f)**2*Math.min(1,u,steps-u)):0
  p.placement.position.y-=drop
@@ -386,31 +1013,44 @@ function animateStroll(p,dt){
   const arm=p.bones.get(side+'UpperArm')?.node
   if(arm)arm.quaternion.premultiply(p.rotation.setFromAxisAngle(s.axis??=new K(1,0,0),walking?forward/length*.94:0))
  })
- if(t>=2*turnTime+walkTime)endStroll(p)
+ if(after>=finish&&(!v||v.returnAt!=null)){
+  endStroll(p)
+  if(v?.id==='window'||v?.id==='front'||v?.kind==='inspect'){
+   const {layout,home,offsetX,offsetZ}=p.navigation
+   if(scenePathClear(layout.floor,X-offsetX,Z-offsetZ,layout.spawn.x,layout.spawn.z)&&planStroll(p,home))p.stroll.direct=s.direct
+  }
+ }
 }
-// Ordinary view owns its own home position. Never let a walk alter the
-// reference frame used by the pose editor, camera or companion.
+// Both modes return to the same model-specific origin before editing.
+function returnToSpawn(p){
+ p.pendingFront=null
+ p.pendingGift=false
+ endStroll(p)
+ const {x,z}=p.navigation.home
+ p.placement.position.x=p.initialX=x
+ p.placement.position.z=p.initialZ=z
+}
 const roamKey='inkmas.autoWalk'
 let roamOn=true
 try{roamOn=localStorage.getItem(roamKey)!=='off'}catch{}
 function parkRoam(p,home=false){
+ if(!home&&(p?.stroll?.visit?.seated||p?.stroll?.visit?.atGlass))return
+ if(p){p.pendingGift=false;p.pendingFront=null}
+ stopPickup(p?.pickupWorld)
  const d=p?.roam
  if(!d)return
  d.wait=10
  if(d.away){
-  endStroll(p)
-  if(home){
-   p.initialX=d.home.x;p.initialZ=d.home.z
-   p.placement.position.x=p.initialX;p.placement.position.z=p.initialZ
-   d.away=false
-  }
+  if(home){returnToSpawn(p);d.away=false}
+  else endStroll(p)
  }
 }
 function roamStep(w,dt){
  const p=w.poses
  if(!p||document.hidden)return
- const d=p.roam??={home:{x:p.initialX,z:p.initialZ},wait:6,first:p.action==='sit'}
- if(!roamOn||w.snow.reduced||w.photoMode||p.manualPose||w.parcel||w.mist?.active||p.egg||w.finger||document.querySelector('dialog[open]')){
+ if(w.photoMode&&p.stroll?.direct)return
+ const d=p.roam??={wait:6,first:p.action==='sit'}
+ if((!p.stroll?.direct&&(!roamOn||w.snow.reduced||w.finger))||w.photoMode||p.manualPose||w.parcel||w.mist?.active||p.egg||document.querySelector('dialog[open]')){
   if(p.stroll)parkRoam(p)
   return
  }
@@ -424,18 +1064,27 @@ function roamStep(w,dt){
   return
  }
  d.first=false
- if(planStroll(p,d))d.away=true
+ if(planActivity(w))d.away=true
  d.wait=10+Math.random()*12
 }
 if(U1){
  document.addEventListener('click',e=>{
-  if(!U1.companion&&e.target.closest?.('#camera-open,#desk-open,#pose-open,#reset'))parkRoam(U1.poses,true)
+  const v=U1.poses?.stroll?.visit
+  if((v?.seated||v?.atGlass)&&e.target.closest?.('#camera-open'))return
+  if(!U1.companion&&e.target.closest?.('#camera-open,#desk-open,#pose-open,#reset,#draw-full'))parkRoam(U1.poses,true)
  },true)
- window.addEventListener('pointerdown',()=>{
-  if(!U1.companion)parkRoam(U1.poses)
+ window.addEventListener('pointerdown',e=>{
+  const p=U1.poses
+  if((e.target===U1.canvas||U1.photoMode)&&(p?.pendingFront||p?.pendingGift||p?.stroll?.direct||U1.parcel?.pickup?.direct))return
+  if(!U1.companion)parkRoam(p)
  },true)
 }
 function companionStep(w,dt){
+ if(w.poses?.pendingFront)return approachFront(w)
+ if(w.poses?.pendingGift&&!document.hidden){
+  if(w.photoMode||w.mist?.active||w.parcel||document.querySelector('dialog[open]'))w.poses.pendingGift=false
+  else return approachGreenGift(w)
+ }
  if(!w.companion)return roamStep(w,dt)
  const d=w.companion
  if(!d||document.hidden||!w.poses||w.parcel)return
@@ -447,7 +1096,7 @@ function companionStep(w,dt){
   selectMove(w,'idle')
   d.remaining=6+Math.random()*6
  }else if(p.action==='idle'){
-  if(!d.afterWalk&&!p.manualPose&&!p.blend&&planStroll(p,d)){
+  if(!d.afterWalk&&planActivity(w)){
    d.afterWalk=true;d.remaining=4+Math.random()*5
    return
   }
@@ -523,6 +1172,7 @@ function installCompanion(w){
    if(!left){
     end=0
     if(!phase){
+     stopPickup(w)
      if(w.poses&&!w.parcel){endStroll(w.poses);selectMove(w,'cheer');w.companion.remaining=12}
      if(!w.garlandOn)toggleGarland(w)
     }
@@ -618,7 +1268,7 @@ function installCompanion(w){
   if(w.companion||w.photoMode||w.mist?.active)return
   const p=w.poses,o=w.orbit
   clearTimeout(w.starTimer);w.starTimer=null
-  w.companion={home:{x:p?.initialX,z:p?.initialZ},quality:w.pixelCap,position:w.camera.position.clone(),target:o.target.clone(),max:o.maxDistance,
+  w.companion={quality:w.pixelCap,position:w.camera.position.clone(),target:o.target.clone(),max:o.maxDistance,
    auto:w.framing,scroll:scrollY,resting:p?.action==='sit',remaining:5,moves:['look'],reveal,owns:false}
   if(p?.repeatWave&&!w.parcel)selectMove(w,'idle')
   page.classList.add('desk')
@@ -630,11 +1280,11 @@ function installCompanion(w){
   const d=w.companion
   if(!d)return
   releaseWake(d)
-  if(w.poses&&d.home.x!=null){
+  stopPickup(w)
+  if(w.poses?.navigation&&!w.poses.manualPose&&!w.parcel){
    const p=w.poses
-   endStroll(p)
-   p.initialX=d.home.x;p.initialZ=d.home.z
-   if(!p.manualPose&&!w.parcel){p.blend=null;p.placement.position.set(p.initialX,p.initialY,p.initialZ)}
+   returnToSpawn(p)
+   p.blend=null;p.placement.position.y=p.initialY
   }
   if(end)left=Math.max(1,end-Date.now())
   end=0;settings.hidden=true;clearInterval(ticker)
@@ -667,7 +1317,7 @@ if(U1)installCompanion(U1)
 
 // Hidden interactions are layered on the current idle or seated pose.
 function eggsReady(w){
- return w.poses&&!w.poses.manualPose&&!w.photoMode&&!w.parcel&&!w.companion&&!w.mist?.active&&
+ return w.poses&&!w.poses.stroll?.visit&&!w.poses.manualPose&&!w.photoMode&&!w.parcel&&!w.companion&&!w.mist?.active&&
   !document.hidden&&!document.querySelector('dialog[open]')&&['idle','sit'].includes(w.poses.action)
 }
 function eggHit(w,x,y){

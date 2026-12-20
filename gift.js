@@ -18,6 +18,34 @@ function handHit(world,x,y){
  }
  return hit
 }
+// Match the visible box in 3D, including its bow, through camera rotation and zoom.
+function greenGiftHit(w,x,y){
+ if(!w.poses?.navigation||w.photoMode||w.mist?.active)return false
+ const {group,layout,giftItems}=w.miniature
+ const prop=layout.stops.giftRight?.face
+ const item=prop&&giftItems[layout.gifts.indexOf(prop)]
+ if(!item?.visible)return false
+ const r=w.canvas.getBoundingClientRect()
+ const point=group.localToWorld(new K(prop.x,.16+prop.height*.55,prop.z))
+ const radius=r.height*w.camera.projectionMatrix.elements[5]*.15/point.distanceTo(w.camera.position)
+ point.project(w.camera)
+ const distance=Math.hypot(r.left+(1+point.x)*r.width*.5-x,r.top+(1-point.y)*r.height*.5-y)
+ if(distance>Math.max(radius,18))return false
+ function nearest(nx,ny){
+  w.ray.setFromCamera(new W(nx,ny),w.camera)
+  for(const hit of w.ray.intersectObjects([group,w.placement],true)){
+   let node=hit.object,target=null
+   for(;node&&node.visible;node=node.parent){
+    if(node===item)target=item
+    else if(!target&&(node===w.placement||node===w.miniature.giftMeshes||node===w.miniature.cabin||node===w.miniature.fir))target=node
+   }
+   if(!node)return target
+  }
+ }
+ const hit=nearest((x-r.left)*2/r.width-1,1-(y-r.top)*2/r.height)
+ // Let a fingertip land slightly on the surrounding snow, never through the house.
+ return hit===item||(!hit&&distance<=18&&nearest(point.x,point.y)===item)
+}
 function giftProps(world){
  const root=new En,box=new En,hinge=new En,bow=new En
  root.add(box);box.add(hinge);hinge.add(bow);world.scene.add(root)
@@ -144,7 +172,7 @@ function giftProps(world){
  const sparkGeo=new Eo(m1(4,1,.26)),sparkMats=[0xfff5d4,0xffc95e,0xfffc93].map(color=>new Hr({color,side:2}))
  const sparks=Array.from({length:52},(_,i)=>d1(root,sparkGeo,sparkMats[i%3],0,0,0))
  root.visible=false
- return {setGreeting,root,box,hinge,bow,light,glow,label,sparks,core,dust}
+ return {setGreeting,red,gold,root,box,hinge,bow,light,glow,label,sparks,core,dust}
 }
 function cameraDustSize(world,dust){
  const distance=world.camera.position.distanceTo(world.orbit.target)
@@ -162,6 +190,7 @@ function cancelGift(world,fade=false){
  if(!evt)return
  for(const [bone,q] of evt.bones)bone.quaternion.copy(q)
  world.placement.position.copy(evt.origin);world.placement.quaternion.copy(evt.rot)
+ if(evt.pickup)restoreFloorGift(world,evt)
  world.parcel=null
  if(evt.launched&&world.fireworks?.material.uniforms.giftShow.value)world.fireworks.visible=false
  const {root,box,glow,label,sparks,light}=world.giftObjects
@@ -214,6 +243,107 @@ function surfaceHeight(p,side,palm,size){
  })
  return Math.max(.022*size,highest)+.0006
 }
+// Approach and look before choosing whether to lift the actual box.
+function floorGiftVisit(p,s,age){
+ const v=s.visit,world=v.world,layout=p.navigation.layout
+ const prop=layout.stops[v.id].face
+ const head=p.bones.get('head')?.node
+ const pickup=v.kind==='pickup'
+ if(v.pitch==null){
+  const eye=head?.getWorldPosition(p.footPoint).y??1.2
+  v.pitch=U.clamp(Math.atan2(eye-.16-prop.height,Math.hypot(prop.x-s.X,prop.z-s.Z))*.56,.22,.55)
+ }
+ const look=Ud(age/.68)*Ud(((pickup?1.55:3.45)-age)/.72)
+ head?.rotateY(v.headYaw*look)
+ head?.rotateX(v.pitch*look)
+ head?.rotateZ(.16*look*Ud((age-.53)/.74)*(v.yaw>0?1:-1))
+ p.bones.get('spine')?.node.rotateX(.12*look)
+ if(!pickup){
+  if(age>=3.45)v.returnAt=age
+  return
+ }
+ if(age<1.55)return
+ const hips=p.vrm.humanoid.getNormalizedBoneNode('hips')
+ if(!hips||!['left','right'].every(k=>['UpperArm','LowerArm','Hand'].every(b=>p.bones.has(k+b)))){
+  v.returnAt=age
+  return
+ }
+ // Transfer animation ownership to giftStep with a neutral body snapshot.
+ p.stroll=null
+ clearGiftFade(world)
+ startGift(world,v.yaw<0?'right':'left')
+ const evt=world.parcel
+ evt.bones.set(hips,hips.quaternion.clone())
+ const item=world.miniature.giftItems[layout.gifts.indexOf(prop)]
+ evt.pickup={age:0,direct:s.direct,prop,item,hips,yaw:v.yaw,legs:s.legs,mittens:!p.vrm.humanoid.getNormalizedBoneNode('leftIndexProximal')}
+ p.pickupWorld=world
+ const {red,gold}=world.giftObjects
+ red.color.set(prop.style==='cream'?'#e4cf9e':'#41685c')
+ red.emissive.set(prop.style==='cream'?'#301d08':'#03251e')
+ gold.color.set(prop.style==='cream'?'#923d42':'#ffcc60')
+ gold.emissive.set(prop.style==='cream'?'#370410':'#7f4210')
+}
+function restoreFloorGift(world,evt){
+ const {item}=evt.pickup
+ item.visible=true;item.scale.setScalar(1)
+ evt.p.pickupWorld=null
+ const {red,gold}=world.giftObjects
+ red.color.set('#cb203b');red.emissive.set('#4d0510')
+ gold.color.set('#ffcc60');gold.emissive.set('#7f4210')
+}
+function stopPickup(world){
+ if(world?.parcel?.pickup)cancelGift(world)
+}
+
+// Two-bone reach in the character's forward frame. Keep the elbows outside
+// the knees and adapt to the palm and arm lengths of each imported avatar.
+function reachForBox(p,k,j,goal,weight){
+ const [a,b,c]=['UpperArm','LowerArm','Hand'].map(name=>p.bones.get(k+name).node.getWorldPosition(new K()))
+ const u=a.distanceTo(b),l=b.distanceTo(c)
+ if(Math.min(u,l)<.001)return
+ const tip=new K(-j*.15,-.28,1).normalize()
+ goal.addScaledVector(tip,-c.distanceTo(palmPoint(p,k)))
+ const dir=goal.clone().sub(a)
+ const d=U.clamp(dir.length(),Math.abs(u-l)+.0001,u+l-.0001)
+ dir.normalize()
+ const along=(u*u-l*l+d*d)/(2*d)
+ const pole=new K(j*.65,-.8,-1)
+ pole.addScaledVector(dir,-dir.dot(pole)).normalize()
+ const upper=dir.clone().multiplyScalar(along).addScaledVector(pole,Math.sqrt(Math.max(0,u*u-along*along)))
+ const lower=dir.multiplyScalar(d).sub(upper)
+ aimArm(p,k,upper.toArray(),lower.toArray(),tip.toArray(),weight,0,new K(j,.18,0))
+}
+
+function bendForPickup(evt,frame){
+ const {hips,legs}=evt.pickup,{p,origin}=evt
+ const {bend,turn}=frame
+ const hinge=(evt.pickup.mittens?.94:1.04)*bend
+ hips.rotateX(hinge)
+ p.bones.get('spine')?.node.rotateX(.09*bend)
+ p.bones.get('head')?.node.rotateX(-.32*bend)
+ // The feet stay planted through the squat. March in place while turning.
+ let dz=0,drop=0
+ for(const [i,{side,a,b}] of legs.entries()){
+  const lift=Math.max(0,(i?-1:1)*Math.sin(turn*Math.PI*4))
+  const knee=2.42*bend+.68*lift
+  const thigh=-1.53*bend-.34*lift
+  p.turn(side+'UpperLeg',thigh-hinge,0,0)
+  p.turn(side+'LowerLeg',knee,0,0)
+  p.turn(side+'Foot',-thigh-knee,0,0)
+  dz+=.5*(a*Math.sin(thigh)+b*Math.sin(thigh+knee))
+  drop+=.5*(a*(1-Math.cos(1.53*bend))+b*(1-Math.cos(.89*bend)))
+ }
+ p.placement.position.set(origin.x,origin.y-drop,origin.z+dz)
+ frame.dz=dz
+}
+function pickupTiming(evt,dt){
+ const a=evt.pickup.age+=dt
+ const lower=Ud(a/1.12),lift=Ud((a-1.32)/1.13),turn=U.clamp((a-2.36)/1.17,0,1)
+ const bend=lower*(1-lift)
+ evt.time=.15+.84*lower+.94*lift+Math.max(0,a-3.53)
+ return {a,bend,lift,turn,yaw:evt.pickup.yaw*(1-Ud(turn)),grip:Ud((a-.14)/.96)*(1-Ud((a-1.39)/.84))}
+}
+
 function giftStep(world,dt){
  const fade=world.giftFade
  if(fade){
@@ -230,12 +360,18 @@ function giftStep(world,dt){
  if(!evt)return false
  const {p,side,bones,origin,rot}=evt
  if(world.poses!==p||evt.action!==p.action||evt.elapsed!==p.elapsed){cancelGift(world);return false}
- const t=evt.time+=dt
+ const pickup=evt.pickup
+ const frame=pickup?pickupTiming(evt,dt):null
+ const t=frame?evt.time:(evt.time+=dt)
  if(evt.greeting.rare&&!evt.launched&&t>=2.4){
   evt.launched=true
   launchFireworks(world,true)
  }
- if(t>=7.4){cancelGift(world);return false}
+ if(t>=7.4){
+  cancelGift(world)
+  if(pickup&&planStroll(p,p.navigation.home))p.stroll.direct=pickup.direct
+  return false
+ }
  const {box,root,hinge,bow,light,glow,label,sparks,core,dust}=world.giftObjects
  const j=side==='left'?1:-1,w=Ud(t/.93)*Ud((7.4-t)/.9),reduced=world.snow.reduced
  const mix=(a,b,x)=>a+(b-a)*x
@@ -257,6 +393,7 @@ function giftStep(world,dt){
  const up=Ud((t-3)/1.35)
  const head=p.bones.get('head').node
  head.rotateX(w*mix(.135,-.12,up))
+ if(frame) bendForPickup(evt,frame)
  const raise=Ud((t-.99)/.94)*Ud((6.38-t)/.71)
  // Bend at the elbow before lifting the parcel. Keep both wrists level.
  const reach=Ud((t-.15)/.84)*Ud((7.25-t)/.84)
@@ -264,7 +401,13 @@ function giftStep(world,dt){
  for(const sign of [-1,1]){
   const side=sign===1?'left':'right'
   aimArm(p,side,[sign*.33,-1,.29+.06*raise],
-    [-sign*.27,-.54+.29*raise,1],[-sign*.08,-.025-.55*(1-curl),.99],reach,Math.PI/2)
+    [-sign*(pickup?.mittens?.72:.27),-.54+.29*raise,1],[-sign*.08,-.025-.55*(1-curl),.99],reach,Math.PI/2)
+  if(frame?.grip){
+   const {prop}=pickup
+   const distance=Math.hypot(prop.x-origin.x,prop.z-origin.z)
+   const target=new K(origin.x+sign*(prop.width*.5+.026),.16+prop.height*.41,origin.z+distance)
+   reachForBox(p,side,sign,target,frame.grip)
+  }
   if(!p.digits)p.digits=new Map()
   fingers(p,side,-.87*curl,false,true)
   const thumb=p.vrm.humanoid.getNormalizedBoneNode(side+'ThumbMetacarpal')
@@ -274,10 +417,18 @@ function giftStep(world,dt){
    thumb.rotateY(sign*.21*curl)
   }
  }
+ if(frame){
+  place.position.set(origin.x+frame.dz*Math.sin(frame.yaw),place.position.y,origin.z+frame.dz*Math.cos(frame.yaw))
+  place.rotation.y=frame.yaw
+ }
  followTouch(p,dt,reduced)
  blendMove(p,dt)
  p.vrm.update(dt)
- const pop=Ud((t-.99)/.43)*Ud((6.45-t)/.47),open=Ud((t-2.19)/.84)
+ if(pickup){
+  pickup.item.visible=frame.a<1.32||t>=6.46
+  pickup.item.scale.setScalar(t>=6.46?Ud((t-6.46)/.6):1)
+ }
+ const pop=(frame?Number(frame.a>=1.32):Ud((t-.99)/.43))*Ud((6.45-t)/.47),open=Ud((t-2.19)/.84)
  const phase=Ud((t-2.86)/.82)
  const old=previewFace
  if(mood==='auto'&&w>.01){
@@ -292,12 +443,22 @@ function giftStep(world,dt){
  const wrist=p.vrm.humanoid.getNormalizedBoneNode(side+'Hand').getWorldPosition(new K)
  const size=U.clamp(wrist.distanceTo(palmPoint(p,side))/.100,.71,.96)
  box.rotation.z=reduced?0:.034*Math.sin(t*21)*Wd(t,1.45,2.28)
- evt.support??=Math.max(surfaceHeight(p,"left",palm,size),surfaceHeight(p,"right",palm,size))
- box.position.copy(palm);box.position.y+=evt.support+.126*Math.abs(Math.sin(box.rotation.z))*size
+ if(!frame||frame.lift===1)evt.support??=Math.max(surfaceHeight(p,"left",palm,size),surfaceHeight(p,"right",palm,size))
+ if(frame)box.rotation.z*=frame.turn
+ const support=frame?mix(.038,evt.support??.038,Ud(frame.turn*3)):evt.support
+ box.position.copy(palm);box.position.y+=support+.126*Math.abs(Math.sin(box.rotation.z))*size
  box.scale.setScalar(pop*size)
  // The back hinge opens away from the character along the outward palm direction.
  box.rotation.y=-j*1.79
 
+ if(frame){
+  const {prop}=pickup
+  const blend=Ud(frame.lift/.62),yaw=frame.yaw
+  box.position.lerp(new K(prop.x,.16+.20*frame.lift,prop.z),1-blend)
+  box.scale.setScalar(pop*mix(prop.width/.25,size,blend))
+  const delta=yaw-j*1.79-prop.yaw
+  box.rotation.y=frame.lift<.72?prop.yaw+blend*Math.atan2(Math.sin(delta),Math.cos(delta)):yaw-j*1.79
+ }
  bow.rotation.y=j*1.79;bow.scale.setScalar(1-Ud((t-1.84)/.64))
  hinge.position.z=-.134-.234*Ud(open/.63)
  hinge.position.y=.186+.056*Ud(open/.4)
