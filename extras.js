@@ -430,16 +430,10 @@ function groundSnowSeat(p,s,w){
   p.bones.get(side+'Foot').node.rotateX(-tilt*w)
  }
 }
-// One reusable flake shares the scene camera and depth buffer with the hands.
-function palmSnowflake(p,v,t,active){
- const w=v.world
- const opacity=Ud((t-1.35)/.55)*Ud((6.95-t)/.85)*active
- if(!opacity){
-  if(w.palmSnow)w.palmSnow.visible=false
-  return
- }
- if(!w.palmSnow){
-  const map=c1(96,96,c=>{
+// The three hand effects share one texture but have independent opacity.
+function makePalmSnowflake(w,size){
+ if(!w.palmFlakeMap){
+  w.palmFlakeMap=c1(96,96,c=>{
    c.translate(48,48)
    c.strokeStyle='#fff';c.lineCap='round';c.lineWidth=6
    c.shadowBlur=8;c.shadowColor='#adf0ff'
@@ -451,8 +445,18 @@ function palmSnowflake(p,v,t,active){
    }
    c.stroke()
   })
-  w.palmSnow=d1(w.scene,new To(.097,.097),new Hr({map,transparent:true,depthWrite:false}),0,0,0)
  }
+ return d1(w.scene,new To(size,size),new Hr({map:w.palmFlakeMap,transparent:true,depthWrite:false}),0,0,0)
+}
+
+function palmSnowflake(p,v,t,active){
+ const w=v.world
+ const opacity=Ud((t-1.35)/.55)*Ud((6.95-t)/.85)*active
+ if(!opacity){
+  if(w.palmSnow)w.palmSnow.visible=false
+  return
+ }
+ w.palmSnow??=makePalmSnowflake(w,.097)
  const flake=w.palmSnow,hand=v.side>0?'left':'right'
  const point=palmPoint(p,hand)
  if(!point){flake.visible=false;return}
@@ -1073,12 +1077,12 @@ if(U1){
  document.addEventListener('click',e=>{
   const v=U1.poses?.stroll?.visit
   if((v?.seated||v?.atGlass)&&e.target.closest?.('#camera-open'))return
-  if(!U1.companion&&e.target.closest?.('#camera-open,#desk-open,#pose-open,#reset,#draw-full'))parkRoam(U1.poses,true)
+  if(!U1.companion&&!U1.duo&&e.target.closest?.('#camera-open,#desk-open,#pose-open,#reset,#draw-full'))parkRoam(U1.poses,true)
  },true)
  window.addEventListener('pointerdown',e=>{
   const p=U1.poses
   if((e.target===U1.canvas||U1.photoMode)&&(p?.pendingFront||p?.pendingGift||p?.stroll?.direct||U1.parcel?.pickup?.direct))return
-  if(!U1.companion)parkRoam(p)
+  if(!U1.companion&&!U1.duo)parkRoam(p)
  },true)
 }
 // The desk owns a separate schedule. Explicit invitations always go first.
@@ -1123,6 +1127,7 @@ function deskActivity(w,d){
  selectMove(w,move)
 }
 function companionStep(w,dt){
+ if(w.duo)return
  if(w.poses?.pendingFront)return approachFront(w)
  if(w.poses?.pendingGift&&!document.hidden){
   if(w.photoMode||w.mist?.active||w.parcel||document.querySelector('dialog[open]'))w.poses.pendingGift=false
@@ -1398,7 +1403,7 @@ if(U1)installCompanion(U1)
 
 // Hidden interactions are layered on the current idle or seated pose.
 function eggsReady(w){
- return w.poses&&!w.poses.stroll?.visit&&!w.poses.manualPose&&!w.photoMode&&!w.parcel&&!w.companion&&!w.mist?.active&&
+ return !w.duo&&w.poses&&!w.poses.stroll?.visit&&!w.poses.manualPose&&!w.photoMode&&!w.parcel&&!w.companion&&!w.mist?.active&&
   !document.hidden&&!document.querySelector('dialog[open]')&&['idle','sit'].includes(w.poses.action)
 }
 function eggHit(w,x,y){

@@ -4,14 +4,14 @@
   
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; font-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="theme-color" content="#132823"><link rel="icon" href="data:,"><title>INKMAS · 互动圣诞水晶球</title>
-  <meta name="description" content="轻点小白熊的手打开礼盒，双击星星放烟花，在起雾的玻璃上写下祝福。支持导入 VRM 角色和拍照。">
+  <meta name="description" content="轻点小白熊的手打开礼盒，双击星星放烟花，在起雾的玻璃上写下祝福。支持导入两个 VRM 角色，一起挥手、看雪、拥抱和拍照。">
   <meta property="og:title" content="INKMAS · 互动圣诞水晶球">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://woodennelly-pixel.github.io/INKMAS/">
   <meta property="og:image" content="https://woodennelly-pixel.github.io/INKMAS/preview.jpg">
-  <meta property="og:description" content="转一转水晶球，和小白熊一起看雪。">
+  <meta property="og:description" content="和小白熊一起看雪，或导入两个角色拍一张圣诞合影。">
   <meta name="twitter:card" content="summary_large_image">
-  <script type="module" crossorigin src="./assets/globe-B9sYQJqe.js?v=cards65"></script>
+  <script type="module" crossorigin src="./assets/globe-B9sYQJqe.js?v=hug70"></script>
   <link rel="stylesheet" crossorigin href="./assets/globe-DCcKenjQ.css">
 <style>
 .front-moves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;margin-top:4px}
@@ -279,6 +279,63 @@ html.desk,html.desk body{overflow:hidden;overscroll-behavior:none}
  #card-stage #card-result{grid-column:1/-1}
  #card-stage #card-unseal{font-size:13px;gap:3px}
 }
+#duo-open{color:#ffe3a1;border-color:#e4c58175}
+@media(max-width:700px){.playbar:has(#pose-open:not([hidden])) :is(#camera-open,#desk-open,#sound,#duo-open){grid-column:span 3}}
+html.duet,html.duet body{overflow:hidden;overscroll-behavior:none}
+.duet :is(.mast,.intro,.lighting,.lamp-row,.playbar,#stage .camera,#surprise){display:none}
+.duet main,.duet .exhibit{display:contents}
+.duet #stage{position:fixed;inset:0 0 var(--pair-panel) 0;height:auto;min-height:0;max-height:none;margin:0;width:100%;touch-action:none}
+.duet{--pair-panel:min(388px,50dvh)}
+@media(max-height:700px) and (orientation:portrait){.duet{--pair-panel:min(356px,56dvh)}}
+#duo-panel:not([hidden]){position:fixed;bottom:0;left:0;right:0;z-index:8;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;background:linear-gradient(145deg,#203e33fa,#132a23);width:min(100%,500px);height:var(--pair-panel);margin:auto;border:1px solid #f4dc9a45;border-radius:24px 24px 0 0;box-shadow:0 -4px 25px #071c1933;padding:10px 16px max(9px,env(safe-area-inset-bottom));color:#fbf4e6}
+#duo-panel [hidden],#duo-photo[hidden],.duet #gift-photo-row,.duet #photo-greeting{display:none!important}
+#duo-panel h2{margin:0;font-size:20px;letter-spacing:.04em}
+.duo-row,.duo-title,#duo-panel label{display:flex;align-items:center;gap:8px}
+.duo-title{justify-content:space-between;margin-bottom:7px}
+#duo-panel button,#duo-panel select,#duo-photo button{min-width:0;min-height:44px;line-height:1.3;padding:5px 9px;font-size:15px;border-radius:12px}
+#duo-panel button:not(.primary),#duo-photo button{background:#ffffff08;border:1px solid #ead2aa44;color:#f4ecdd}
+#duo-panel #duo-exit{background:transparent;color:#efd69e;border:none}
+#duo-panel .duo-row,#duo-photo{margin:0 0 7px}
+.duo-row>*{flex:1}
+#duo-panel :is(#duo-face,#duo-replay){flex:0 0 68px}
+#duo-panel label{margin:0;min-width:0;font-size:14px;min-height:44px}
+#duo-panel label span{white-space:nowrap;color:#ebdfc8}
+#duo-panel select{flex:1;min-width:0;background:#132a23;color:#fff7e3;border:1px solid #ecddc136;font-size:16px}
+#duo-panel .duo-tabs{gap:0;margin-bottom:6px}
+#duo-panel .duo-tabs button{border-radius:0;background:none;border:0;border-bottom:2px solid #ffffff15;color:#d0dbd1}
+#duo-panel .duo-tabs button[aria-pressed=true]{color:#ffdc99;border-color:#f8d48f;font-weight:bold}
+#duo-panel .duo-slots button[aria-pressed=true],#duo-photo button[aria-pressed=true]{background:#f0d294;color:#18362d;font-weight:bold}
+#duo-panel #duo-camera{flex:1.6}
+#duo-panel :is(#duo-wave,#duo-snow,#duo-hug),#duo-photo :is(#duo-wave-photo,#duo-snow-photo,#duo-hug-photo){font-weight:600;color:#fce2a8;border-color:#f4ce8677;background:#f5cf8214}
+#duo-photo :is(#duo-wave-photo,#duo-snow-photo,#duo-hug-photo){flex:1.34}
+#duo-panel #duo-play-panel .duo-row:last-child{gap:5px}
+#duo-panel #duo-play-panel .duo-row:last-child button{padding-inline:2px;white-space:nowrap}
+#duo-panel #duo-hug{flex:.78}
+#duo-photo:not([hidden]){display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+#duo-photo button{grid-column:span 2}
+#duo-photo button[data-person]{grid-column:span 3}
+.duet #photo-moves.duo-playing :is([for="photo-action"],#photo-action,#photo-replay){display:none}
+.duet #photo-moves.duo-playing label:last-child{min-height:44px;display:flex;align-items:center;gap:8px}
+#duo-photo button{font-size:14px;padding-inline:2px;white-space:nowrap}
+@media(max-width:360px){#duo-photo button{font-size:13px}#duo-photo{gap:3px}}
+#duo-panel :is(#duo-wave,#duo-snow,#duo-hug)[aria-pressed=true],#duo-photo :is(#duo-wave-photo,#duo-snow-photo,#duo-hug-photo)[aria-pressed=true]{color:#fff1d3;background:#813e35;border-color:#ffbda655}
+#duo-panel :disabled,#duo-photo :disabled{opacity:.55}
+#duo-place-panel{margin-bottom:7px}
+#duo-place-panel label{min-height:48px}
+#duo-panel input[type=range]{flex:1;height:44px;min-width:0;accent-color:#f4ce86;touch-action:pan-y}
+#duo-panel output{width:48px;text-align:right;color:#f8ce8b;font-variant-numeric:tabular-nums}
+#duo-panel #duo-status{font-size:13px;color:#cbdcd2;line-height:1.4;margin:4px 0}
+#duo-status[data-warning=true]{color:#ffcca4}
+@media(min-width:760px),(orientation:landscape){
+ .duet{--pair-panel:clamp(285px,40vw,380px)}
+ .duet #stage{bottom:0;right:var(--pair-panel);width:auto}
+ #duo-panel:not([hidden]){width:var(--pair-panel);inset:0 0 0 auto;max-height:100dvh;height:fit-content;border-radius:24px 0 0 24px}
+}
+@media(max-width:374px),(max-height:790px){
+ #duo-panel:not([hidden]){padding:6px 10px}
+ #duo-panel button,#duo-panel select{padding:4px;min-height:40px;font-size:14px}
+ #duo-panel .duo-row,#duo-panel .duo-title{margin-bottom:4px}
+}
 </style>
 </head>
 <body data-light="night">
@@ -314,11 +371,32 @@ html.desk,html.desk body{overflow:hidden;overscroll-behavior:none}
     <button id="snow"><span aria-hidden="true">❄</span> <span data-i="snow">扬起雪花</span></button>
     <button id="perform" data-i="actions">角色动作</button>
     <button id="pose-open" hidden>编辑姿势</button>
+    <button id="duo-open">双人同框</button>
     <button id="camera-open" data-i="photo">拍照</button>
     <button id="desk-open">陪伴</button>
     <button id="sound" aria-pressed="false" data-i="soundOn">开启声音</button>
   </section>
 </main>
+<section id="duo-panel" hidden aria-label="双人同框">
+ <div class="duo-title"><h2 id="duo-title">双人同框</h2><button id="duo-exit">返回单人</button></div>
+ <div id="duo-controls">
+  <div class="duo-row duo-slots"><button data-person="0">角色 A</button><button data-person="1">角色 B</button><button id="duo-import">更换角色</button></div>
+  <input id="duo-file" type="file" accept=".vrm,application/octet-stream" hidden>
+  <div class="duo-row duo-tabs"><button id="duo-play">动作与表情</button><button id="duo-place">调整站位</button></div>
+  <div id="duo-play-panel">
+   <div class="duo-row"><label><span id="duo-motion-label">动作</span><select id="duo-motion"></select></label><button id="duo-replay">重播</button></div>
+   <div class="duo-row"><label><span id="duo-mood-label">表情</span><select id="duo-mood"></select></label><button id="duo-face">微调</button></div>
+   <div class="duo-row"><button id="duo-pose">编辑姿势</button><button id="duo-wave">互相挥手</button><button id="duo-snow">一起看雪</button><button id="duo-hug">拥抱</button></div>
+  </div>
+  <div id="duo-place-panel" hidden>
+   <label><span id="duo-x-label">左右</span><input id="duo-x" type="range" min="-110" max="110"><output for="duo-x"></output></label>
+   <label><span id="duo-z-label">前后</span><input id="duo-z" type="range" min="39" max="151"><output for="duo-z"></output></label>
+   <label><span id="duo-yaw-label">朝向</span><input id="duo-yaw" type="range" min="-180" max="180"><output for="duo-yaw"></output></label>
+  </div>
+  <div class="duo-row"><button id="duo-reset">站位复位</button><button class="primary" id="duo-camera">双人合影</button></div>
+  <p id="duo-status" role="status"></p>
+ </div>
+</section>
 <div id="desk-clock"><div id="desk-digits"></div><div id="desk-date"></div><div id="desk-timer"><div id="desk-countdown"></div><div id="desk-status"></div></div></div>
 <dialog id="desk-behavior-panel" aria-labelledby="desk-behavior-title">
 <div class="dialog-head"><h2 id="desk-behavior-title"></h2><button id="desk-behavior-done" class="primary"></button></div>
@@ -367,6 +445,7 @@ html.desk,html.desk body{overflow:hidden;overscroll-behavior:none}
 <dialog id="photo-sheet" aria-labelledby="photo-title"><div class="dialog-head"><h2 id="photo-title" data-i="photo">拍照</h2><button id="photo-close" data-label="closePhoto">×</button></div>
   <div id="photo-frame"></div>
   <div id="photo-zoom"><button>−</button><input type="range" step="any"><button>＋</button><button>1.00×</button></div>
+  <div id="duo-photo" class="duo-row" hidden><button data-person="0">角色 A</button><button data-person="1">角色 B</button><button id="duo-wave-photo">互相挥手</button><button id="duo-snow-photo">一起看雪</button><button id="duo-hug-photo">拥抱</button></div>
   <div class="adjust" id="photo-moves"><label for="photo-action" data-i="actions">角色动作</label><select id="photo-action"><option value="" data-i="keepAction">保持当前动作</option></select><button id="photo-replay" data-i="replayAction" hidden>重播</button><label><input id="photo-freeze" type="checkbox"> <span data-i="freezeFrame">定格当前帧</span></label></div>
   <button id="pose-frozen" hidden>微调定格姿势</button>
   <label id="gift-photo-row"><span id="gift-caption">拍照祝福</span><select id="photo-greeting"></select></label>

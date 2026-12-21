@@ -263,6 +263,7 @@ function installPoseEditor(w){
  function homeView(){
   focus=false;zoom=1;center.copy(home)
   center.add(new K(...root.slice(0,3)))
+  if(w.duo)p.placement.parent.localToWorld(center)
  }
  el('focus').onclick=()=>{
   if(focus)homeView()
@@ -309,15 +310,17 @@ function installPoseEditor(w){
  }
  preview.onpointerup=preview.onpointercancel=preview.onlostpointercapture=endPointer
  preview.addEventListener('wheel',e=>{e.preventDefault();magnify(Math.exp(-e.deltaY*.0015),{x:e.clientX,y:e.clientY})},{passive:false})
+ const frames=new Map()
  function releasePhotoPose(){
-  if(photoPose&&photoPose.owner===w.poses){
+  for(const photoPose of frames.values()){
    for(const [node,q] of photoPose.base)node.quaternion.copy(q)
    const owner=photoPose.owner,v=photoPose.originalRoot
    owner.placement.position.set(owner.initialX+v[0],owner.initialY+v[1],owner.initialZ+v[2])
    owner.placement.quaternion.fromArray(v,3)
-   w.current.humanoid.update();w.placement.updateMatrixWorld(true)
-   w.render()
+   owner.vrm.humanoid.update();owner.placement.updateMatrixWorld(true)
   }
+  if(frames.size)w.render()
+  frames.clear()
   photoPose=null;el('frozen').hidden=true
  }
  freeze.addEventListener('change',()=>{
@@ -336,7 +339,8 @@ function installPoseEditor(w){
   cam.position.copy(center).add(new K(Math.sin(angle)*Math.cos(pitch),Math.sin(pitch),Math.cos(angle)*Math.cos(pitch)).multiplyScalar(3.7))
   cam.aspect=preview.width/preview.height;cam.fov=26;cam.zoom=zoom;cam.near=.01
   cam.lookAt(center);cam.updateProjectionMatrix();cam.updateMatrixWorld(true)
-  const hide=[w.miniature.group,w.shell,w.snow.points,w.giftObjects?.root,w.fireworks].filter(o=>o?.visible)
+  const flakes=w.duo?.interaction?.actors.map(actor=>actor.flake)||[]
+  const hide=[...flakes,w.duo?.slots.find(a=>a.p!==p)?.frame,w.miniature.group,w.shell,w.snow.points,w.giftObjects?.root,w.fireworks].filter(o=>o?.visible)
   const ctx=preview.getContext('2d')
   try{
    hide.forEach(o=>o.visible=false)
@@ -428,7 +432,9 @@ function installPoseEditor(w){
   if(photo?(!freeze.checked||!w.photoMode||!w.photoFrozen):(w.photoFrozen||w.photoMode))return
   p=w.poses;angle=pitch=0;applied=false;frozen=photo
   before={bones:snapshot(),pos:p.placement.position.clone(),rot:p.placement.quaternion.clone()}
+  photoPose=frames.get(p)
   if(frozen&&!photoPose)photoPose={originalRoot:rootAt(),root:rootAt(),base:new Map(before.bones),owner:p,angles:new Map()}
+  if(frozen)frames.set(p,photoPose)
   const initial=frozen?photoPose:p.manualPose
   root=initial?.root?.slice()||identity.slice()
   draft=clone(initial?.angles||new Map());homeView()

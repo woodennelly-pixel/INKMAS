@@ -66,7 +66,7 @@ let noEyeCue=new Set()
 let previewFace=null,activeProfile='',savedFaces={}
 function loadFaces(hash){
  activeProfile='inkmas.faces.v1.'+hash
- savedFaces={};noEyeCue.clear();mood='auto'
+ savedFaces={};noEyeCue=new Set();mood='auto'
  try{
   const data=JSON.parse(localStorage.getItem(activeProfile)||'{}')
   for(const name of faceMoves)if(Array.isArray(data[name])&&[6,7,9].includes(data[name].length)&&data[name].every(n=>Number.isFinite(n)&&Math.abs(n)<=.35))savedFaces[name]=data[name]
@@ -89,7 +89,12 @@ function actionEyes(p){
 }
 function autoFace(p){
  const k=p.action,s=p.elapsed,t=p.clock,end=Hd[k]-s
- const user=savedFaces[k],base=facePlan[k]||facePlan.idle
+ const user=(p.pairFace?.saved||savedFaces)[k],base=facePlan[k]||facePlan.idle
+ if(p.waveJoy!==undefined){
+  const smile=p.pairFace.saved.wave||facePlan.wave
+  const rest=withEyes(user||base)
+  return withEyes(smile).map((v,i)=>U.lerp(rest[i],v,p.waveJoy))
+ }
  const visit=p.stroll?.visit
  if(visit?.atGlass||visit?.seated){
   const face=withEyes(user||base).slice()
@@ -106,7 +111,7 @@ function autoFace(p){
  // layer over the saved smile-eye amount, independently of random blinks.
  if(user){
   const face=withEyes(user).slice()
-  const cue=noEyeCue.has(k)?0:actionEyes(p)
+  const cue=(p.pairFace?.eyes||noEyeCue).has(k)?0:actionEyes(p)
   face[6]+=(.1-face[6])*cue
   return face
  }
@@ -169,16 +174,28 @@ function setFace(p,dt,snap=false){
  const scene=p.vrm.scene
  let state=faceCache.get(scene)
  if(!state){
+  if(p.standardRig){
+   if(p.pairFace)standardPairFace(p,p===U1.poses?mood:p.pairFace.mood)
+   return
+  }
   const names=['Mouth_Corner_L','Mouth_Corner_R','Mouth_Joe','Head_Eyeblow_L','Head_Eyeblow_R','Head_Eyeblow_L_1','Head_Eyeblow_R_1','Head_Cheek_L','Head_Cheek_R']
   const nodes=names.map(n=>scene.getObjectByName(n))
-  if(!nodes[0]||!nodes[1]||!nodes[2]||nodes[0].parent!==p.vrm.humanoid.getRawBoneNode('head'))return
+  if(!nodes[0]||!nodes[1]||!nodes[2]||nodes[0].parent!==p.vrm.humanoid.getRawBoneNode('head')){p.standardRig=true;return}
   state={eyes:smileEyes(scene),nodes,base:nodes.map(n=>n&&[n.position.clone(),n.quaternion.clone()]),v:withEyes(expressions.natural),scale:nodes[0].position.distanceTo(nodes[1].position)/.146}
   const brows=scene.getObjectByName('Eyeblow01_Model__M_TeamColor')?.geometry?.attributes.position
   if(brows)state.browMesh={pos:brows,rest:brows.array.slice(),last:0}
   faceCache.set(scene,state)
  }
  let {nodes,base,v,scale}=state
- const target=withEyes(previewFace||(mood==="auto"?eggFace(p,autoFace(p)):expressions[mood]))
+ const selected=p===U1?.poses
+ const choice=selected?mood:(p.pairFace?.mood||'auto')
+ let target=withEyes(p.pairFace?.restore||(selected&&previewFace)||(choice==='auto'?eggFace(p,autoFace(p)):expressions[choice]))
+ if(p.pairCue&&!p.pairFace?.restore&&!(selected&&previewFace)){
+  const {joy,close}=p.pairCue
+  const smile=withEyes(facePlan.wish)
+  const weight=choice==='auto'?joy:close
+  target=target.map((x,i)=>U.lerp(x,smile[i],i===6?close:weight))
+ }
  for(let i=0;i<v.length;i++)v[i]+=(target[i]-v[i])*(snap?1:1-Math.exp(-14*dt))
  const joy=Ud((v[2]-.018)/.032)*Ud((v[3]-.04)/.18)
  const flat=Ud((-v[2]-.006)/.016)*Ud((v[3]-.04)/.12)
@@ -504,6 +521,7 @@ function installMood(){
  }
  for(const id of ['camera-open','perform','photo-freeze','photo-close','language'])document.getElementById(id).addEventListener('click',()=>requestAnimationFrame(sync))
  function releaseFrame(){
+  if(U1?.duo)releasePairFaces(U1)
   if(frozenFace&&U1?.poses){frozenFace.preset='auto';applyFrozenFace(frozenFace.original)}
   frozenFace=null
   sync()
@@ -511,10 +529,12 @@ function installMood(){
  document.getElementById('photo-freeze').addEventListener('change',e=>{
   if(!e.target.checked){releaseFrame();return}
   const state=faceCache.get(U1?.current?.scene)
+  if(U1?.duo)freezePairFaces(U1)
   if(state)frozenFace={...captureFace(state),original:state.v.slice(),keepBlink:true,preset:'auto'}
   sync()
  })
  document.getElementById('photo-sheet').addEventListener('close',releaseFrame)
+ if(U1)U1.refreshMood=sync
  direct=faceEditor(sync)
  new MutationObserver(sync).observe(document.getElementById('status'),{childList:true,subtree:true})
  sync()
@@ -669,7 +689,7 @@ function faceEditor(sync){
 }
 
 function wishStar(world){
- const p=world.poses,tree=world.miniature
+ const p=world.duo?world.duo.slots.find(a=>a.p.action==='wish')?.p:world.poses,tree=world.miniature
  const t=p?.action==='wish'&&!world.parcel&&!world.wishLights?.manualTree?p.elapsed:0
  const level=Math.max(.49*Ud((world.garlandProgress-.87)/.13),Ud((t-2.8)/1.05)*Ud((Hd.wish-t)/1.45))
  if(!level){if(tree.aura)tree.aura.visible=false;return}
@@ -751,12 +771,14 @@ function nearPine(world,hit){
 function selectMove(world,key,loop=false,side='left',keepPosition=false){
  const p=world?.poses
  if(!p||world.photoFrozen)return
+ if(world.duo?.interaction)return
+ if(world.duo&&(frontMoves().includes(key)||key==='unwrap'))return
  if(frontMoves().includes(key))return requestFront(world,key,true)
  p.pendingFront=null
  p.pendingGift=false
  const leavingSeat=p.stroll?.visit?.seated&&p.action==='sit'
  if(p.stroll)endStroll(p,leavingSeat) // Preserve sitting bones for the crossfade.
- if(!world.companion&&p.roam){p.roam.first=false;parkRoam(p,!keepPosition)}
+ if(!world.duo&&!world.companion&&p.roam){p.roam.first=false;parkRoam(p,!keepPosition)}
  if(p.manualPose){releaseJointPose(p);world.refreshPoseEditor()}
  p.egg=null
  const rising=p.action==='sit'&&!world.parcel&&key!=='unwrap'
@@ -777,7 +799,7 @@ function selectMove(world,key,loop=false,side='left',keepPosition=false){
   startGift(world,side)
  }else{
   p.play(key,loop)
-  if(key==='wish')beginWishLights(world)
+  if(key==='wish'&&!world.duo)beginWishLights(world)
  }
  p.blend=pose
  blendMove(p,0)
@@ -835,6 +857,7 @@ function beginWishLights(world){
  syncLamps()
 }
 function wishLighting(world){
+ if(world.duo)return
  const p=world.poses
  const active=p?.action==='wish'
  const t=active?p.elapsed:0
@@ -865,6 +888,7 @@ function wishLighting(world){
  }
 }
 function syncRenderSize(world){
+ updatePairSnow(world)
  const height=world.renderer.domElement.height
  if(world.fireworks?.visible)world.fireworks.material.uniforms.pixels.value=height
  const lights=world.miniature?.lights

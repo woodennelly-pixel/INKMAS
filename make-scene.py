@@ -2,6 +2,7 @@ from pathlib import Path
 src=Path('snowglobe-original.txt').read_text()
 for a,b in [
 ('navigator.language.startsWith(`zh`)?`zh`:`en`','`zh`'),
+('let p=document.createComment(`live canvas`)','for(const button of [`duo-wave-photo`,`duo-snow-photo`,`duo-hug-photo`])n(button).addEventListener(`click`,y);let p=document.createComment(`live canvas`)'),
 ('this.placement.position.set(-.1-a.x*i,.177-n.min.y*i,.72-a.z*i)','this.placement.position.set(this.miniature.layout.spawn.x-a.x*i,this.miniature.layout.spawn.y-n.min.y*i,this.miniature.layout.spawn.z-a.z*i)'),
 ('this.poses.startSeated(this.snow.reduced)','bindSceneFloor(this.poses,this.miniature.layout),this.poses.joints=poseRig(this.poses),this.refreshPoseEditor?.(),this.poses.startSeated(this.snow.reduced)'),
 ('this.poses=void 0,this.current&&','this.poses=void 0,this.refreshPoseEditor?.(),this.current&&'),
@@ -11,8 +12,8 @@ for a,b in [
 ('m=performance.now(),h=e=>{let h=t?1:Math.min(1,(e-m)/950)','m=performance.now()-(this.pausedMs||0),h=e=>{let h=t?1:Math.min(1,(e-m)/950)'),
 ('this.snow.step(n,t)','!this.photoFrozen&&this.snow.step(n,t)'),
 ('this.treeTime=Math.max(0,this.treeTime-n),this.windowTime=Math.max(0,this.windowTime-n)','this.photoFrozen||(this.treeTime=Math.max(0,this.treeTime-n),this.windowTime=Math.max(0,this.windowTime-n))'),
-('let t=!U1||H1;M1(`pick`)','let t=!U1||H1;for(const id of [`pose-open`,`desk-open`,`pine-lamp`,`room-lamp`,`draw-full`,`snow`,`perform`,`gift`,`knock`,`sense`])M1(id)?.toggleAttribute(`disabled`,t);M1(`pick`)'),
-('frame=e=>{let t=this.last?', 'frame=e=>{if((this.cardDraw||this.companion?.eco)&&this.last&&e-this.last<32){this.frameId=requestAnimationFrame(this.frame);return}let t=this.last?'),
+('let t=!U1||H1;M1(`pick`)','let t=!U1||H1;for(const id of [`duo-open`,`pose-open`,`desk-open`,`pine-lamp`,`room-lamp`,`draw-full`,`snow`,`perform`,`gift`,`knock`,`sense`])M1(id)?.toggleAttribute(`disabled`,t);M1(`pick`)'),
+('frame=e=>{let t=this.last?', 'frame=e=>{if((this.duo||this.cardDraw||this.companion?.eco)&&this.last&&e-this.last<32){this.frameId=requestAnimationFrame(this.frame);return}let t=this.last?'),
 ('this.last=e,this.transition?.(e)','this.last=e,companionStep(this,t),this.photoFrozen&&(this.pausedMs=(this.pausedMs||0)+t*1000),!this.photoFrozen&&this.transition?.(e-(this.pausedMs||0))'),
 ('d.close(),C(`gift`)','d.close(),e?.poses?selectMove(e,`unwrap`):C(`gift`)'),
 ("m=e.beginPhoto()","m=(()=>{const close=e.beginPhoto(),release=photoZoom(e);return ()=>{release();close()}})()"),
@@ -65,8 +66,8 @@ for a,b in [
 ('this.miniature.windowStar.visible','stepFireworks(this,Math.min(t,.18)),stepGarland(this,Math.min(t,.18)),wishStar(this),this.miniature.windowStar.visible'),
 ('Zd(af(`canvas`),(t,n)=>e.pick(t,n),C)','Zd(af(`canvas`),(t,n)=>tapTarget(e,t,n),C)'),
 ('pick(e,t){let n=', 'pick(e,t){if(frontPalmHit(this,e,t))return `frontPalm`;if(snowSeatHit(this,e,t))return `snowWake`;if(greenGiftHit(this,e,t))return `greenGift`;if(this.companion)return `desk`;let side=handHit(this,e,t);if(side)return side;if(starHit(this,e,t))return`treeStar`;let n='),
-('function C(t){if(!e?.photoMode){','function C(t){if(!e?.photoMode||t===`frontPalm`){if(t===`inviteFront`){a=[];requestFront(e,`meet`);return}if(t===`frontPalm`){a=[];tapFrontPalm(e);return}if(t===`snowWake`){a=[];const visit=e.poses?.stroll?.visit;if(visit?.seated)visit.wake=true;return}if(t===`greenGift`){a=[];requestGreenGift(e);return}if(e?.companion){if(t===`desk`)e.companion.reveal();return}if(t===`treeStar`){a=[];tapStar(e,c);return}if(t===`cabin`||t===`pine`){a=[];t===`pine`?toggleGarland(e):toggleRoom(e);return}if(t===`left`||t===`right`){selectMove(e,`unwrap`,false,t);return}'),
-('this.photoFrozen||this.poses?.step(n,this.snow.reduced)','this.photoFrozen||stepJointPose(this.poses,n)||giftStep(this,n)||this.poses?.step(n,this.snow.reduced)'),
+('function C(t){if(!e?.photoMode){','function C(t){if(e?.duo)return;if(!e?.photoMode||t===`frontPalm`){if(t===`inviteFront`){a=[];requestFront(e,`meet`);return}if(t===`frontPalm`){a=[];tapFrontPalm(e);return}if(t===`snowWake`){a=[];const visit=e.poses?.stroll?.visit;if(visit?.seated)visit.wake=true;return}if(t===`greenGift`){a=[];requestGreenGift(e);return}if(e?.companion){if(t===`desk`)e.companion.reveal();return}if(t===`treeStar`){a=[];tapStar(e,c);return}if(t===`cabin`||t===`pine`){a=[];t===`pine`?toggleGarland(e):toggleRoom(e);return}if(t===`left`||t===`right`){selectMove(e,`unwrap`,false,t);return}'),
+('this.photoFrozen||this.poses?.step(n,this.snow.reduced)','this.photoFrozen||stepDuo(this,n)||stepJointPose(this.poses,n)||giftStep(this,n)||this.poses?.step(n,this.snow.reduced)'),
 ('clear(){this.poses?.reset()', 'clear(){endStroll(this.poses);finishWish(this,false);cancelGift(this);clearGiftFade(this);this.poses?.reset()'),
 ('拖动环绕观察，双指或滚轮缩放。','点胸口，角色会走近观察、挥手问好，再等你击掌。点发光的手掌回应。平时点手拆礼物。点绿盒捧起，双击星星放烟花。长按写字，拖动旋转，双指缩放。'),
 ('Drag to orbit. Pinch or scroll to zoom.','Tap the chest to come closer, wave hello and offer a high five. Tap the glowing palm to respond. Tap the green gift to pick it up. Hold glass to draw. Drag to orbit, pinch to zoom. Double-tap the star for fireworks.'),
@@ -85,4 +86,4 @@ for a,b in [
  assert src.count(a)==1
  src=src.replace(a,b)
 out=next(Path('docs/assets').glob('*.js'))
-out.write_text(Path('scene-layout.js').read_text()+'\n'+src+'\n'+Path('gift.js').read_text()+'\n'+Path('performance.js').read_text()+'\n'+Path('extras.js').read_text()+'\n'+Path('mist.js').read_text()+'\ninstallMood();\n'+Path('pose-editor.js').read_text()+'\n'+Path('card.js').read_text()+'\n'+Path('start.js').read_text())
+out.write_text(Path('scene-layout.js').read_text()+'\n'+src+'\n'+Path('gift.js').read_text()+'\n'+Path('performance.js').read_text()+'\n'+Path('extras.js').read_text()+'\n'+Path('mist.js').read_text()+'\ninstallMood();\n'+Path('pose-editor.js').read_text()+'\n'+Path('duo.js').read_text()+'\n'+Path('card.js').read_text()+'\n'+Path('start.js').read_text())

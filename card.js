@@ -153,7 +153,7 @@ function installCards(w){
  labels()
  document.getElementById('language').addEventListener('click',()=>queueMicrotask(labels))
  el('open').onclick=()=>{
-  if(w?.mist?.active||w?.companion||w?.photoMode)return
+  if(w?.duo||w?.mist?.active||w?.companion||w?.photoMode)return
   editor.showModal()
  }
  el('cancel').onclick=()=>editor.close()
@@ -242,7 +242,7 @@ function installCards(w){
   },'image/png')
  }
  function receive(){
-  if(!location.hash.startsWith('#card1=')||w?.companion||w?.photoMode||w?.mist?.active)return
+  if(!location.hash.startsWith('#card1=')||w?.duo||w?.companion||w?.photoMode||w?.mist?.active)return
   const card=readCard(location.hash)
   if(card)show(card,true)
   else{el('help').textContent=tr('贺卡链接不完整，请重新复制链接。','Incomplete link. Please copy the whole link.');editor.showModal()}

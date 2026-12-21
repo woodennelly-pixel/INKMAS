@@ -281,7 +281,7 @@ function installMist(world){
    }
    return
   }
-  if(e.button!==0||world.photoMode||world.companion)return
+  if(e.button!==0||world.photoMode||world.companion||world.duo)return
   if(active&&viewing)return
   if(active){
    // Off-glass pen downs and re-entry are still part of a stroke.
